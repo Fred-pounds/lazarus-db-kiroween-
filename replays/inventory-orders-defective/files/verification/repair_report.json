@@ -1,0 +1,31 @@
+{
+  "job_id": "verification",
+  "completed_at": "2026-12-03T17:51:26.901007Z",
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "target_test_id": "MIN-b780bd9bac9d",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/pricing.py\n+++ b/app/core/pricing.py\n@@ -21,7 +21,7 @@\n def calculate_discount(quantity, unit_price):\n     discount_pct = get_discount_tier(quantity)\n     unit_price_cents = int(unit_price * 100)\n-    discount_cents = (unit_price_cents * discount_pct) / 100\n+    discount_cents = (unit_price_cents * discount_pct) // 100\n     discounted_price_cents = unit_price_cents - discount_cents\n     total_cents = discounted_price_cents * quantity\n     total = total_cents // 100\n",
+      "patch_applied": true,
+      "target_test_passed": true,
+      "regressions_introduced": [],
+      "rejected": false,
+      "rejection_reason": null
+    }
+  ],
+  "resolved_divergences": [
+    "MIN-b780bd9bac9d",
+    "MIN-4404aabb60ce"
+  ],
+  "unresolved_divergences": [],
+  "max_attempts": 3,
+  "attempts_scope": "per divergence group",
+  "repair_model": "division-rule-v1 (deterministic, not AI)",
+  "baseline_integrity_verified": true,
+  "protocol_violations": [],
+  "final_evaluation_examples": 183,
+  "final_evaluation_divergences": 0,
+  "final_evaluation_inconclusive": 0,
+  "is_controlled_demonstration": true
+}

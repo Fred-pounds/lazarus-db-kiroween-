@@ -1,0 +1,16 @@
+# OPT-IN, LOCAL USE ONLY. Gives the backend access to the host Docker daemon so it can
+# start the hardened verification containers. Access to the Docker socket is equivalent
+# to root on the host: never use this file on a public deployment.
+services:
+  backend:
+    user: "0:0"
+    environment:
+      LAZARUS_DEMO_MODE: live
+      LAZARUS_AI_API_KEY: ${LAZARUS_AI_API_KEY:-}
+      # The scratch directory is bind-mounted at the SAME path on host and in this container,
+      # because the host Docker daemon resolves bind-mount paths in the host's namespace.
+      LAZARUS_SANDBOX_SCRATCH: ${LAZARUS_SCRATCH:-/tmp/lazarus-sandbox}
+      LAZARUS_SANDBOX_ALLOW_NO_NNP: ${LAZARUS_SANDBOX_ALLOW_NO_NNP:-0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${LAZARUS_SCRATCH:-/tmp/lazarus-sandbox}:${LAZARUS_SCRATCH:-/tmp/lazarus-sandbox}

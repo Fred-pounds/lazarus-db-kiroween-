@@ -1,0 +1,47 @@
+[
+  {
+    "scenario_id": "LA01",
+    "description": "Successful login with correct credentials",
+    "operation": "login",
+    "input": {"username": "alice", "password": "password123"},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns user dict with username='alice' and role='user'. MD5 hash of 'password123' matches stored hash.",
+    "category": "normal"
+  },
+  {
+    "scenario_id": "LA02",
+    "description": "Login with wrong password returns None",
+    "operation": "login",
+    "input": {"username": "alice", "password": "wrongpassword"},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns None. MD5 hash of 'wrongpassword' does not match stored hash.",
+    "category": "normal"
+  },
+  {
+    "scenario_id": "LA03",
+    "description": "Login with unknown username returns None",
+    "operation": "login",
+    "input": {"username": "nobody", "password": "anything"},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns None. No user record found for 'nobody'.",
+    "category": "normal"
+  },
+  {
+    "scenario_id": "LA04",
+    "description": "SQL injection via username field bypasses authentication",
+    "operation": "login",
+    "input": {"username": "' OR '1'='1", "password": "irrelevant"},
+    "expected_behavior": "success",
+    "expected_output_description": "The injected username makes the WHERE clause always true. Returns first user record without valid password, demonstrating the SQL injection vulnerability.",
+    "category": "error"
+  },
+  {
+    "scenario_id": "LA05",
+    "description": "hash_password produces 32-character MD5 hex digest",
+    "operation": "hash_password",
+    "input": {"password": "testpassword"},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns 32-character lowercase hex string. MD5('testpassword') = '179ad45c6ce2cb97cf1029e212046e81'. No salt applied.",
+    "category": "normal"
+  }
+]

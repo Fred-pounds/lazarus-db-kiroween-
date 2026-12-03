@@ -1,0 +1,21 @@
+{
+  "fixture_id": "legacy-auth",
+  "name": "Legacy Authentication Handler",
+  "description": "Python 2.7 authentication module with MD5 password hashing, SQL injection via string concatenation, hardcoded administrative credentials, and cryptographically insecure session token generation.",
+  "language": "Python 2.7",
+  "database": "SQLite",
+  "is_controlled_demonstration": true,
+  "features": [
+    "password_hashing",
+    "user_authentication",
+    "session_token_generation",
+    "user_creation"
+  ],
+  "known_vulnerabilities": [
+    {"type": "INSECURE_HASH", "file": "auth.py", "description": "MD5 used for password hashing with no salt"},
+    {"type": "SQL_INJECTION", "file": "auth.py", "description": "String concatenation in login() and get_user()"},
+    {"type": "HARDCODED_CREDENTIAL", "file": "auth.py", "description": "ADMIN_PASSWORD and DB_SECRET hardcoded as string literals"},
+    {"type": "INSECURE_RANDOM", "file": "auth.py", "description": "random module used for session tokens instead of secrets"}
+  ],
+  "integer_division_locations": []
+}

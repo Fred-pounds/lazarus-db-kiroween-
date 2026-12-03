@@ -1,0 +1,370 @@
+{
+  "fixture": "inventory-orders",
+  "authored_by": "hand-written; independent of LLM output and of the generated application",
+  "cases": [
+    {
+      "case_id": "K01",
+      "category": "known",
+      "description": "order below first discount tier",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 5,
+            "unit_price": 9.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K02",
+      "category": "known",
+      "description": "10% tier order",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 2,
+            "quantity": 25,
+            "unit_price": 24.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K03",
+      "category": "known",
+      "description": "20% tier order consuming all stock of product 1",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 100,
+            "unit_price": 9.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K04",
+      "category": "integer_division",
+      "description": "qty 25 price 1.99: truncation vs true division",
+      "steps": [
+        {
+          "op": "calculate_discount",
+          "args": {
+            "quantity": 25,
+            "unit_price": 1.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K05",
+      "category": "error",
+      "description": "insufficient stock",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 3,
+            "quantity": 999,
+            "unit_price": 149.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K06",
+      "category": "error",
+      "description": "zero quantity",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 0,
+            "unit_price": 9.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K07",
+      "category": "error",
+      "description": "negative quantity",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": -5,
+            "unit_price": 9.99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K08",
+      "category": "error",
+      "description": "zero unit price",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 5,
+            "unit_price": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K09",
+      "category": "state",
+      "description": "create then cancel restores stock",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 10,
+            "unit_price": 9.99
+          }
+        },
+        {
+          "op": "cancel_order",
+          "args": {
+            "order_id": 1
+          }
+        },
+        {
+          "op": "get_product",
+          "args": {
+            "product_id": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K10",
+      "category": "state",
+      "description": "double cancel raises",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 10,
+            "unit_price": 9.99
+          }
+        },
+        {
+          "op": "cancel_order",
+          "args": {
+            "order_id": 1
+          }
+        },
+        {
+          "op": "cancel_order",
+          "args": {
+            "order_id": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K11",
+      "category": "error",
+      "description": "cancel unknown order",
+      "steps": [
+        {
+          "op": "cancel_order",
+          "args": {
+            "order_id": 99
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K12",
+      "category": "known",
+      "description": "get product",
+      "steps": [
+        {
+          "op": "get_product",
+          "args": {
+            "product_id": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K13",
+      "category": "boundary",
+      "description": "stock reduced to exactly zero",
+      "steps": [
+        {
+          "op": "update_stock",
+          "args": {
+            "product_id": 4,
+            "delta_qty": -1000
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K14",
+      "category": "boundary",
+      "description": "stock below zero rejected",
+      "steps": [
+        {
+          "op": "update_stock",
+          "args": {
+            "product_id": 4,
+            "delta_qty": -1001
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K15",
+      "category": "error",
+      "description": "non-integer delta",
+      "steps": [
+        {
+          "op": "update_stock",
+          "args": {
+            "product_id": 1,
+            "delta_qty": 1.5
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K16",
+      "category": "boundary",
+      "description": "tier boundary 100",
+      "steps": [
+        {
+          "op": "calculate_discount",
+          "args": {
+            "quantity": 100,
+            "unit_price": 10.0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K17",
+      "category": "boundary",
+      "description": "tier boundary 99",
+      "steps": [
+        {
+          "op": "calculate_discount",
+          "args": {
+            "quantity": 99,
+            "unit_price": 10.0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K18",
+      "category": "state",
+      "description": "failed order leaves stock untouched (rollback)",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 3,
+            "quantity": 20,
+            "unit_price": 149.99
+          }
+        },
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 3,
+            "quantity": 1,
+            "unit_price": 149.99
+          }
+        },
+        {
+          "op": "get_product",
+          "args": {
+            "product_id": 3
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K19",
+      "category": "security",
+      "description": "string id on get_product (injection payload)",
+      "steps": [
+        {
+          "op": "get_product",
+          "args": {
+            "product_id": "1 OR 1=1"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K20",
+      "category": "security",
+      "description": "string id on get_order (injection payload)",
+      "steps": [
+        {
+          "op": "get_order",
+          "args": {
+            "order_id": "1; DROP TABLE orders"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K21",
+      "category": "rounding",
+      "description": "exact binary tie rounds away from zero in Python 2",
+      "steps": [
+        {
+          "op": "round_currency",
+          "args": {
+            "amount": 0.125
+          }
+        },
+        {
+          "op": "round_currency",
+          "args": {
+            "amount": 2.5
+          }
+        },
+        {
+          "op": "round_currency",
+          "args": {
+            "amount": -0.125
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "K22",
+      "category": "integer_division",
+      "description": "float cents truncation (1.15*100 = 114.99999999999999)",
+      "steps": [
+        {
+          "op": "create_order",
+          "args": {
+            "product_id": 1,
+            "quantity": 10,
+            "unit_price": 1.15
+          }
+        }
+      ]
+    }
+  ]
+}

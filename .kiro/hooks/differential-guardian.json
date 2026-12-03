@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Differential Guardian",
+      "trigger": "PostFileSave",
+      "description": "After the agent saves or modifies a Python file inside engine/ or its subdirectories, runs the fast unit and differential regression tests with pytest. Reports failures to the agent. Skips integration and deep fuzz tests. Never modifies the legacy baseline or existing tests.",
+      "matcher": ".*/engine/.*\\.py$",
+      "action": {
+        "type": "command",
+        "command": "bash .kiro/hooks/differential-guardian.sh",
+        "timeout": 60
+      }
+    }
+  ]
+}

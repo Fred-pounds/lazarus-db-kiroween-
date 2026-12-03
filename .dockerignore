@@ -1,0 +1,11 @@
+**/.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+backend/static
+runs
+.git
+.kiro
+.env
+.env.*
+!.env.example

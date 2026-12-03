@@ -1,0 +1,23 @@
+{
+  "fixture_id": "order-reporting",
+  "name": "Legacy Order Reporting",
+  "description": "Python 2.7 SQL reporting module with GROUP BY aggregates, COALESCE NULL handling, SQLite strftime date extraction, integer division in averages, and unparameterized queries.",
+  "language": "Python 2.7",
+  "database": "SQLite",
+  "is_controlled_demonstration": true,
+  "features": [
+    "aggregate_queries",
+    "null_coalescing",
+    "date_extraction",
+    "integer_division_semantics",
+    "product_revenue_reporting",
+    "monthly_reporting"
+  ],
+  "known_vulnerabilities": [
+    {"type": "SQL_INJECTION", "file": "reports.py", "description": "String interpolation in get_product_revenue"}
+  ],
+  "integer_division_locations": [
+    {"file": "reports.py", "function": "get_sales_summary", "description": "avg_order_value uses / on int result of COUNT(*)"},
+    {"file": "reports.py", "function": "get_top_products", "description": "revenue_per_unit uses / on integer total_units"}
+  ]
+}

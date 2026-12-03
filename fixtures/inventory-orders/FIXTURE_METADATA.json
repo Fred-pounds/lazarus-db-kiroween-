@@ -1,0 +1,26 @@
+{
+  "fixture_id": "inventory-orders",
+  "name": "Legacy Inventory & Order Management",
+  "description": "Multi-file Python 2.7 + SQLite application with inventory management, tiered discount pricing using integer division, order transactions, and raw SQL vulnerabilities.",
+  "language": "Python 2.7",
+  "database": "SQLite",
+  "is_controlled_demonstration": false,
+  "features": [
+    "product_inventory",
+    "quantity_validation",
+    "tiered_discounts",
+    "integer_division_semantics",
+    "currency_rounding",
+    "order_creation",
+    "stock_deduction",
+    "transaction_rollback",
+    "raw_sql_vulnerabilities"
+  ],
+  "known_vulnerabilities": [
+    {"type": "SQL_INJECTION", "file": "inventory.py", "description": "String interpolation in get_product"},
+    {"type": "SQL_INJECTION", "file": "orders.py", "description": "String interpolation in get_order"}
+  ],
+  "integer_division_locations": [
+    {"file": "pricing.py", "function": "calculate_discount", "description": "discount_cents uses / operator on integers"}
+  ]
+}

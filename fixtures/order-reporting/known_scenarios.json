@@ -1,0 +1,47 @@
+[
+  {
+    "scenario_id": "OR01",
+    "description": "get_sales_summary with no orders returns zero values",
+    "operation": "get_sales_summary",
+    "input": {},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns dict with order_count=0, total_revenue=0 (COALESCE handles NULL SUM), avg_order_value=0.",
+    "category": "boundary"
+  },
+  {
+    "scenario_id": "OR02",
+    "description": "get_sales_summary integer division truncates average",
+    "operation": "get_sales_summary",
+    "input": {},
+    "expected_behavior": "success",
+    "expected_output_description": "With 3 orders totalling 149.0, Python 2 integer division gives avg=149//3=49 not 49.67. Demonstrates truncation divergence from Python 3.",
+    "category": "integer_division"
+  },
+  {
+    "scenario_id": "OR03",
+    "description": "get_product_revenue returns COALESCE zeros for product with no orders",
+    "operation": "get_product_revenue",
+    "input": {"product_id": 99},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns None when product_id=99 does not exist. For a product with no completed orders, COALESCE returns 0 for SUM and COUNT.",
+    "category": "normal"
+  },
+  {
+    "scenario_id": "OR04",
+    "description": "get_monthly_report returns empty list for year with no orders",
+    "operation": "get_monthly_report",
+    "input": {"year": 1990},
+    "expected_behavior": "success",
+    "expected_output_description": "Returns empty list []. strftime filter matches no rows for year 1990.",
+    "category": "boundary"
+  },
+  {
+    "scenario_id": "OR05",
+    "description": "get_product_revenue SQL injection via product_id",
+    "operation": "get_product_revenue",
+    "input": {"product_id": "1 OR 1=1"},
+    "expected_behavior": "success",
+    "expected_output_description": "String interpolation allows injection. The malformed product_id causes a SQL syntax error or returns unintended rows, demonstrating the vulnerability.",
+    "category": "error"
+  }
+]

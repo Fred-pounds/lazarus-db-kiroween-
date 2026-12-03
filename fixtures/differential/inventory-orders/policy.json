@@ -1,0 +1,34 @@
+{
+  "fixture": "inventory-orders",
+  "authored_by": "hand-written by Lazarus DB maintainers; never edited by the synthesis or repair agents",
+  "normalizations": [
+    {
+      "id": "NORM-001",
+      "kind": "drop_keys",
+      "keys": [
+        "created_at"
+      ],
+      "rationale": "Wall-clock insertion timestamp from SQLite datetime('now'); differs between any two runs, including two legacy runs."
+    }
+  ],
+  "approved_changes": [
+    {
+      "id": "SEC-001",
+      "classification": "INTENTIONAL_SECURITY_IMPROVEMENT",
+      "operations": [
+        "get_product",
+        "get_order"
+      ],
+      "legacy_exception_type": "TypeError",
+      "legacy_message_contains": "%d format",
+      "modern_outcome": "no_exception",
+      "require_equal_db_state": true,
+      "description": "Legacy builds SQL with '%d' % id, so a non-numeric id raises TypeError while formatting. The modern port binds the id as a parameter, so no SQL is built from input and a non-matching id returns None.",
+      "requirement": "LDB-021"
+    }
+  ],
+  "infrastructure_functions": {
+    "get_connection": "database connection helper; exercised by every database case but not a business operation",
+    "init_db": "schema bootstrap; the harness loads schema.sql and seed_data.sql itself"
+  }
+}

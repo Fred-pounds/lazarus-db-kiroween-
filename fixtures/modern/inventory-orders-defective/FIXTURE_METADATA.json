@@ -1,0 +1,11 @@
+{
+  "fixture_id": "inventory-orders-defective",
+  "is_controlled_demonstration": true,
+  "label": "Controlled Demonstration - Seeded Defect",
+  "authored_by": "Lazarus DB maintainers (hand-written, not LLM-generated)",
+  "seeded_defect": {
+    "file": "pricing.py",
+    "function": "calculate_discount",
+    "description": "discount_cents uses true division (/) where legacy Python 2 integer division truncated; yields fractional cents and float totals."
+  }
+}
