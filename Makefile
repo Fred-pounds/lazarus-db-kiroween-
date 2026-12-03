@@ -15,7 +15,7 @@ frontend:                 ## build the UI into backend/static
 	cd frontend && npm ci && npm run typecheck && npm run build
 
 engine-images:            ## build the pinned modern verification runtime image (needs internet once)
-	docker build -t lazarus-modern-runtime:1 backend/lazarus/engine/images/modern-runtime
+	docker build -t lazarus-modern-runtime:2 backend/lazarus/engine/images/modern-runtime
 
 a11y:                     ## axe-core WCAG audit of a running server: make a11y BASE=http://localhost:8000 JOBS="<job-id> ..."
 	cd frontend && node scripts/a11y-audit.mjs $(BASE) $(JOBS)
@@ -34,7 +34,9 @@ test-engine:              ## Docker-backed sandbox tests (~1.5 min)
 test-e2e:                 ## full LIVE pipeline with a scripted AI, Postgres + both runtimes (~10 min)
 	cd backend && $(PY) -m pytest tests/test_e2e_pipeline.py -q -m integration --timeout=900
 
-test: test-fast test-engine test-e2e
+test-appcheck:            ## sandboxed checks of a synthesized app: compile, import, Alembic, HTTP tests (~3 min)
+	cd backend && $(PY) -m pytest tests/test_appcheck.py -q -m "integration or not integration" --timeout=600
+test: test-fast test-engine test-appcheck test-e2e
 
 fixtures:                 ## static autopsy of every curated fixture, with expected findings
 	cd backend && $(PY) -W ignore -m lazarus.pipeline.check_fixtures

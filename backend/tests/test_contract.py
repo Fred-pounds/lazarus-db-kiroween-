@@ -70,6 +70,9 @@ class ScriptedProvider(AIProvider):
                 if module == "pricing" and self.break_first_pricing and "REJECTED BY THE CONTRACT CHECK" not in prompt:
                     code = code.replace("def calculate_discount(quantity, unit_price)", "def calculate_discount(q, p)")
                 return "```python\n" + code + "```"
+        if prompt.startswith("Generate a FastAPI router"):
+            from tests.test_e2e_pipeline import ROUTER
+            return ROUTER
         return "# placeholder output from scripted provider\n"
 
     async def complete_json(self, prompt, *, max_retries=3, timeout_s=60.0):

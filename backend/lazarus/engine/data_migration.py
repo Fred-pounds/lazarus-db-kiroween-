@@ -145,6 +145,17 @@ def read_table(src, table):
     return cols, rows
 
 
+def conninfo(database_url):
+    """Accept the application's own DATABASE_URL: SQLAlchemy driver URLs (postgresql+psycopg://)
+    are not libpq URLs, so the driver suffix is dropped."""
+    return re.sub(r"^postgres(?:ql)?(?:[+][a-z0-9_]+)?://", "postgresql://", database_url, count=1)
+
+
+def hide_credentials(text):
+    """Connection strings in error messages carry the password; never print it."""
+    return re.sub(r'([A-Za-z][A-Za-z0-9+.-]*://)[^@/ "]*@', lambda m: m.group(1) + "***@", text)
+
+
 def migrate(sqlite_path, database_url, dry_run=False):
     src = sqlite3.connect("file:%s?mode=ro" % sqlite_path, uri=True)
     try:
@@ -152,7 +163,7 @@ def migrate(sqlite_path, database_url, dry_run=False):
     finally:
         src.close()
     summary = {}
-    with psycopg.connect(database_url) as conn:
+    with psycopg.connect(conninfo(database_url)) as conn:
         for t in TABLES:
             existing = conn.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(t["name"]))).fetchone()[0]
             if existing:
@@ -194,7 +205,7 @@ def main(argv):
         print(json.dumps({"status": "aborted", "reason": str(exc), "target_changed": False}))
         return 2
     except (sqlite3.Error, psycopg.Error) as exc:
-        print(json.dumps({"status": "aborted", "reason": "%s: %s" % (type(exc).__name__, str(exc).splitlines()[0]), "target_changed": False}))
+        print(json.dumps({"status": "aborted", "reason": "%s: %s" % (type(exc).__name__, hide_credentials(str(exc).splitlines()[0])), "target_changed": False}))
         return 2
     print(json.dumps({"status": "dry-run (rolled back)" if "--dry-run" in argv else "migrated", "rows": summary}))
     return 0

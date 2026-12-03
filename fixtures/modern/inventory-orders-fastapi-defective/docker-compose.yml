@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://lazarus:lazarus@postgres:5432/lazarus_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: lazarus
+      POSTGRES_PASSWORD: lazarus      # development only; override for any real deployment
+      POSTGRES_DB: lazarus_app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lazarus -d lazarus_app"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+volumes:
+  pg_data:

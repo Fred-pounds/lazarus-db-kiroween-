@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 LEGACY_IMAGE = "python@sha256:6c1ffdff499e29ea663e6e67c9b6b9a3b401d554d2c9f061f9a45344e3992363"  # 2.7.18
 MODERN_IMAGE = "python@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34"  # 3.11
 # Built locally from engine/images/modern-runtime (`make engine-images`).
-MODERN_APP_IMAGE = "lazarus-modern-runtime:1"
+MODERN_APP_IMAGE = "lazarus-modern-runtime:2"
 POSTGRES_IMAGE = "postgres@sha256:3d0f7584ed7d04e27fa050d6683a74746608faf21f202be78460d679cc56461f"  # 15.18-alpine
 RUNTIMES = ("sqlite-module", "postgres-app")
 LABEL = {"lazarus.engine": "1"}
@@ -129,6 +129,59 @@ class DockerSandboxRunner:
 
     def __exit__(self, *exc: Any) -> None:
         self.close()
+
+    def run_appcheck(self, source_dir: str, timeout_s: int = 200) -> list[dict[str, Any]]:
+        """Compile, import, migrate and test a synthesized application in the sandbox.
+
+        Returns [{"name", "ok", "detail"}]. Infrastructure failures raise SandboxError; an
+        application that cannot start is a failed check, never a crash."""
+        if self.modern_runtime != "postgres-app":
+            raise ValueError("app checks need the postgres-app runtime")
+        client = self._docker()
+        pg = self._postgres()
+        workdir = Path(tempfile.mkdtemp(prefix="appcheck-", dir=scratch_root()))
+        workdir.chmod(0o755)
+        container = None
+        try:
+            staged = workdir / "source"
+            shutil.copytree(source_dir, staged, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".kiro"))
+            staged_harness = workdir / "harness"
+            shutil.copytree(HARNESS_DIR, staged_harness, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            for root in (staged, staged_harness):
+                for path in [root, *root.rglob("*")]:
+                    path.chmod(0o755 if path.is_dir() else 0o644)
+            mounts = ["%s:/source:ro" % staged, "%s:/harness:ro" % staged_harness]
+            config = container_config(self.images["modern"], mounts, self.no_new_privileges,
+                                      "appcheck_harness.py", pg["network"].name, {"VERIFY_PG_SERVER": pg["url"]})
+            try:
+                container = client.containers.run(**config)
+            except Exception as exc:
+                raise SandboxError("could not start app-check container: %s" % exc) from exc
+            try:
+                container.wait(timeout=timeout_s)
+            except Exception:
+                try:
+                    container.kill()
+                except Exception:
+                    pass
+                return [{"name": "app check completed", "ok": False,
+                         "detail": "timed out after %d s and was killed" % timeout_s}]
+            out = container.logs(stdout=True, stderr=False).decode("utf-8", "replace")
+            err = container.logs(stdout=False, stderr=True)[-MAX_STDERR_BYTES:].decode("utf-8", "replace")
+            for line in reversed(out.splitlines()):
+                try:
+                    return json.loads(line)["checks"]
+                except (ValueError, KeyError):
+                    continue
+            return [{"name": "app check completed", "ok": False,
+                     "detail": "the checker produced no result: %s" % (err.strip()[-400:] or "no output")}]
+        finally:
+            if container is not None:
+                try:
+                    container.remove(force=True)
+                except Exception:
+                    logger.warning("could not remove app-check container")
+            shutil.rmtree(workdir, ignore_errors=True)
 
     # -- internals --------------------------------------------------------
     def _postgres(self) -> dict[str, Any]:

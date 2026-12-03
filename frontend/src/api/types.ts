@@ -331,7 +331,12 @@ export interface VerificationSummary {
   operations_tested: string[];
   operations_untested: string[];
 }
+export interface AppCheck { name: string; ok: boolean; detail: string }
+
 export interface ResurrectionReport {
+  application_checks?: AppCheck[];
+  application_checks_target?: string | null;
+  application_checks_as_synthesized?: AppCheck[];
   job_id: string;
   generated_at: string;
   source_hash: string;

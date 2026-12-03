@@ -16,6 +16,17 @@ logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
+
+def _reason(exc: Exception | None, api_key: str) -> str:
+    """One redacted line saying why the provider failed (e.g. a 503 overload), for the job error."""
+    from lazarus.security import redact
+    if exc is None:
+        return "no response"
+    if isinstance(exc, asyncio.TimeoutError):
+        return "timed out"
+    line = (str(exc).strip().splitlines() or [type(exc).__name__])[0]
+    return redact(line, (api_key,))[:200]
+
 class AIProviderError(Exception):
     """Raised when an AI provider call fails after all retries."""
 
@@ -162,7 +173,7 @@ class GeminiProvider(AIProvider):
                 logger.warning("Gemini error on attempt %d/%d: %s", attempt + 1, max_retries, text[:300])
                 if attempt < max_retries - 1:
                     await asyncio.sleep(2 ** attempt)
-        raise AIProviderError(f"Gemini failed after {max_retries} attempts") from last_exc
+        raise AIProviderError(f"Gemini failed after {max_retries} attempts: {_reason(last_exc, self._api_key)}") from last_exc
 
     async def complete_json(
         self,
@@ -232,7 +243,7 @@ class OpenAIProvider(AIProvider):
                 logger.warning("OpenAI error on attempt %d/%d: %s", attempt + 1, max_retries, exc)
                 if attempt < max_retries - 1:
                     await asyncio.sleep(2 ** attempt)
-        raise AIProviderError(f"OpenAI failed after {max_retries} attempts") from last_exc
+        raise AIProviderError(f"OpenAI failed after {max_retries} attempts: {_reason(last_exc, self._api_key)}") from last_exc
 
     async def complete_json(
         self,

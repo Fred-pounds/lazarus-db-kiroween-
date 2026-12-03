@@ -218,13 +218,22 @@ class DNAExtractor:
             raise ValueError("business_rules must be a list")
 
         rules: list[BusinessRule] = []
+        rejected: list[str] = []
         for item in raw_rules[: self.MAX_RULES]:
             if not isinstance(item, dict):
+                rejected.append("rule is a %s, not an object" % type(item).__name__)
                 continue
             try:
                 rules.append(self._parse_rule(item, bundle))
             except Exception as exc:
-                logger.debug("Skipping malformed rule: %s — %s", item.get("name"), exc)
+                rejected.append("%s: %s" % (str(item.get("name"))[:60], str(exc)[:160]))
+                logger.warning("Skipping malformed rule: %s", rejected[-1])
+        # Business code with zero usable rules is a failed extraction, not an empty result:
+        # carrying on would synthesize and "verify" an application with no recovered behavior.
+        if not rules and any(f.path.endswith(".py") for f in bundle.files):
+            if rejected:
+                raise ValueError("all %d business rules were malformed; first: %s" % (len(rejected), rejected[0]))
+            raise ValueError("the response contained no business rules for Python source")
 
         # --- Database entities ---
         raw_entities = raw.get("database_entities") or []

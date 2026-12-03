@@ -101,7 +101,8 @@ def pg():
     runner.close()
 
 
-def _run(pg, tmp_path: Path, args: list[str], db_extra=None, fresh_schema=True, preload: str | None = None):
+def _run(pg, tmp_path: Path, args: list[str], db_extra=None, fresh_schema=True, preload: str | None = None,
+         url=lambda u: u):
     """Run the generated script in the modern runtime against a fresh database on the shared server."""
     import secrets
     from lazarus.engine.runner import scratch_root
@@ -126,7 +127,7 @@ def _run(pg, tmp_path: Path, args: list[str], db_extra=None, fresh_schema=True, 
         base = server["url"]
 
         def run(cmd: list[str]) -> tuple[int, str]:
-            c = client.containers.run("lazarus-modern-runtime:1", cmd, network=server["network"].name, detach=True,
+            c = client.containers.run("lazarus-modern-runtime:2", cmd, network=server["network"].name, detach=True,
                                       volumes=["%s:/w:ro" % work], user="1001:1001", working_dir="/tmp",
                                       environment={"PYTHONDONTWRITEBYTECODE": "1"},
                                       security_opt=[] if not runner.no_new_privileges else ["no-new-privileges:true"])
@@ -137,7 +138,7 @@ def _run(pg, tmp_path: Path, args: list[str], db_extra=None, fresh_schema=True, 
 
         code, out = run(["python", "/w/setup.py", base, db])
         assert code == 0, out
-        return run(["python", "/w/migrate.py", "/w/legacy.db", "%s/%s" % (base, db), *args]) + (db,)
+        return run(["python", "/w/migrate.py", "/w/legacy.db", url("%s/%s" % (base, db)), *args]) + (db,)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -146,7 +147,7 @@ def _query(pg, db: str, sql: str):
     runner, server = pg
     code = ("import psycopg,sys,json;c=psycopg.connect(sys.argv[1]);"
             "print(json.dumps(c.execute(sys.argv[2]).fetchall(),default=repr))")
-    out = runner._docker().containers.run("lazarus-modern-runtime:1", ["python", "-c", code, "%s/%s" % (server["url"], db), sql],
+    out = runner._docker().containers.run("lazarus-modern-runtime:2", ["python", "-c", code, "%s/%s" % (server["url"], db), sql],
                                           network=server["network"].name, remove=True, user="1001:1001")
     return json.loads(out.decode().strip().splitlines()[-1])
 
@@ -193,3 +194,19 @@ class TestAgainstRealPostgres:
         reply = json.loads(out.strip().splitlines()[-1])
         assert code == 2 and "missing parents" in reply["reason"]
         assert _query(pg, db, "SELECT count(*) FROM products")[0][0] == 0, "parents must roll back too"
+
+    def test_the_applications_own_database_url_is_accepted(self, pg, tmp_path):
+        # Regression (found by running a generated app's compose stack): the documented usage passes
+        # "$DATABASE_URL", which the app holds in SQLAlchemy form, postgresql+psycopg://.
+        code, out, db = _run(pg, tmp_path, [], url=lambda u: u.replace("postgresql://", "postgresql+psycopg://", 1))
+        assert code == 0, out
+        assert json.loads(out.strip().splitlines()[-1])["status"] == "migrated"
+
+    def test_connection_errors_never_print_the_password(self, pg, tmp_path):
+        # An unrecognized scheme makes libpq parse the URL as key=value text and echo it back in the error.
+        code, out, db = _run(pg, tmp_path, [], url=lambda u: u.replace("postgresql://", "postgresqlx://", 1))
+        reply = json.loads(out.strip().splitlines()[-1])
+        password = pg[1]["url"].split("//", 1)[1].split("@", 1)[0].split(":", 1)[1]
+        assert code == 2 and reply["status"] == "aborted"
+        assert "***@" in reply["reason"], reply
+        assert password not in out

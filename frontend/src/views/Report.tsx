@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { Download } from "lucide-react";
 import { useApi } from "../hooks/useApi";
-import type { ResurrectionReport, StageRecord } from "../api/types";
+import type { AppCheck, ResurrectionReport, StageRecord } from "../api/types";
 import { Badge, Card, confTone, CopyButton, EmptyState, List, Loading, Mono, PageHeader, sevTone, td, th, Unavailable, verifTone } from "../components/ui";
 import { ModeBadge } from "../components/ModeBadge";
 import { fmtDate, pretty, sourceLink, STAGE_LABEL } from "../lib";
@@ -10,6 +10,19 @@ const btn = "inline-flex items-center gap-1.5 rounded-md border border-border bg
 
 const isArr = (v: unknown): v is unknown[] => Array.isArray(v);
 const strs = (v: unknown): string[] => (isArr(v) ? v.map((x) => (typeof x === "string" ? x : pretty(x))) : []);
+
+function CheckList({ checks, label }: { checks: AppCheck[]; label: string }) {
+  return (
+    <ul className="space-y-2" aria-label={label}>
+      {checks.map((c) => (
+        <li key={c.name} className="text-sm">
+          <Badge tone={c.ok ? "emerald" : "crimson"}>{c.ok ? "PASS" : "FAIL"}</Badge> <span className="ml-1">{c.name}</span>
+          {!c.ok && <pre tabIndex={0} className="mt-1 overflow-x-auto rounded bg-obsidian p-2 font-mono text-xs text-crimson-text">{c.detail}</pre>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Report() {
   const { id = "" } = useParams();
@@ -132,6 +145,18 @@ export function Report() {
 
           <div className="grid gap-5 md:grid-cols-2">
             <Card title="Database compatibility notes"><List items={d.database_compatibility_notes} empty="None recorded." /></Card>
+            {(d.application_checks?.length ?? 0) > 0 && (
+              <Card title="Generated application checks">
+                <p className="mb-2 text-sm text-muted">The exported application ({d.application_checks_target ?? "as synthesized"}) was compiled, imported, migrated and tested in the sandbox.</p>
+                <CheckList checks={d.application_checks!} label="Generated application checks" />
+                {(d.application_checks_as_synthesized?.length ?? 0) > 0 && (
+                  <>
+                    <p className="mb-2 mt-4 text-sm text-muted">Before repair, the application as the model wrote it:</p>
+                    <CheckList checks={d.application_checks_as_synthesized!} label="Checks before repair" />
+                  </>
+                )}
+              </Card>
+            )}
             <Card title="Known limitations"><List items={d.known_limitations} empty="None recorded." /></Card>
           </div>
 

@@ -187,7 +187,17 @@ def build_report(job, results: dict[str, Any]) -> ResurrectionReport:
             "repair_model", "max_attempts", "attempts_scope", "resolved_divergences", "unresolved_divergences",
             "baseline_integrity_verified", "protocol_violations", "final_evaluation_examples",
             "final_evaluation_divergences", "final_evaluation_inconclusive")},
+        application_checks=[c.model_dump() for c in (synthesis.checks if synthesis else [])],
+        application_checks_target=synthesis.checks_target if synthesis and synthesis.checks else None,
+        application_checks_as_synthesized=[c.model_dump() for c in (synthesis.checks_as_synthesized if synthesis else [])],
         replay_of=meta.get("replay_of"), notes=meta.get("notes", []))
+
+
+def _check_lines(checks: list[dict]) -> list[str]:
+    """One line per check; a failure shows its first meaningful detail line (assertion, not a pytest banner)."""
+    from lazarus.engine.appcheck import summary_line as first
+    return ["- **%s** %s%s" % ("PASS" if c["ok"] else "FAIL", c["name"], "" if c["ok"] else ": " + first(c["detail"]))
+            for c in checks] + [""]
 
 
 def render_markdown(r: ResurrectionReport) -> str:
@@ -235,6 +245,14 @@ def render_markdown(r: ResurrectionReport) -> str:
         for a in r.repair_history:
             out += ["### Attempt %d - %s" % (a.attempt_number, "accepted" if not a.rejected else "rejected: " + (a.rejection_reason or "")),
                     "", "```diff", a.patch_diff.rstrip() or "(no patch)", "```", ""]
+    if r.application_checks:
+        out += ["## Generated application checks", "",
+                "The exported application (%s) was compiled, imported, migrated and tested in the sandbox." % (
+                    r.application_checks_target or "as synthesized"), ""]
+        out += _check_lines(r.application_checks)
+        if r.application_checks_as_synthesized:
+            out += ["Before repair, the application as the model wrote it:", ""]
+            out += _check_lines(r.application_checks_as_synthesized)
     out += ["## Security findings", ""]
     out += ["- **%s** %s at `%s:%d` - %s" % (f.severity.value, f.category, f.file_path, f.line_start, f.remediation)
             for f in r.security_findings] or ["- none recorded"]

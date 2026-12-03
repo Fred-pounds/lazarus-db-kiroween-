@@ -644,3 +644,35 @@ class TestSoftwareDNAModel:
             source_evidence=[],
         )
         assert t.trigger == "create_order"
+
+
+class TestEmptyExtractionIsAFailure:
+    """Regression: a real gemini-3.5-flash-lite run (2026-12-03) returned entities and transitions but
+    no usable rules; the job carried on with 0 business rules. That must fail, not pass as empty DNA."""
+
+    def _extract(self, response, bundle, autopsy):
+        from lazarus.pipeline.dna import DNAExtractionError
+        provider = MagicMock()
+        provider.model_name = "mock-model"
+        calls = []
+
+        async def _complete_json(prompt, *, max_retries=3, timeout_s=120.0):
+            calls.append(prompt)
+            return response
+
+        provider.complete_json = _complete_json
+        with pytest.raises(DNAExtractionError) as info:
+            asyncio.new_event_loop().run_until_complete(
+                DNAExtractor(provider).extract(bundle, autopsy, "test-dna-empty"))
+        return str(info.value), len(calls)
+
+    def test_no_rules_fails_after_bounded_retries(self, inventory_bundle, inventory_autopsy):
+        response = {k: v for k, v in MOCK_DNA_RESPONSE.items() if k != "business_rules"}
+        message, calls = self._extract(response, inventory_bundle, inventory_autopsy)
+        assert "no business rules" in message
+        assert calls == DNAExtractor.MAX_RETRIES
+
+    def test_all_malformed_rules_fail_with_the_reason(self, inventory_bundle, inventory_autopsy):
+        response = dict(MOCK_DNA_RESPONSE, business_rules=["not an object", 7])
+        message, _ = self._extract(response, inventory_bundle, inventory_autopsy)
+        assert "all 2 business rules were malformed" in message

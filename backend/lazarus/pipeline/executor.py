@@ -318,6 +318,9 @@ class PipelineExecutor:
             self.job_store.save_stage_result(job_id, "TRACEABILITY", "completed",
                                              specs.traceability_map.model_dump_json())
 
+            # Run what was generated: compile, import, migrate, and execute its own HTTP contract tests.
+            app_check_reasons = await self._check_application(job_id, synthesis, emitter)
+
             emitter.emit(
                 PipelineStage.SYNTHESIZING,
                 EventType.STAGE_COMPLETE,
@@ -332,7 +335,8 @@ class PipelineExecutor:
             # Stages 5 + 6: differential verification and bounded repair
             from pathlib import Path as _Path
             await self._verify_and_repair(job, job_id, dna, specs, provider, emitter,
-                                          synthesis_dir=str(_Path(settings.jobs_root) / job_id / "generated"))
+                                          synthesis_dir=str(_Path(settings.jobs_root) / job_id / "generated"),
+                                          app_reasons=app_check_reasons, synthesis=synthesis)
 
         except PipelineStageError as exc:
             self.job_store.update_job_stage(
@@ -362,7 +366,10 @@ class PipelineExecutor:
             # Full detail goes to the server log only; clients get a code and a short message.
             logger.exception("job %s failed", job_id)
             cause = exc.__cause__ if isinstance(exc, DNAExtractionError) else exc
-            if isinstance(exc, (AIQuotaError, DNAExtractionError, AIProviderError)):
+            from lazarus.engine.runner import SandboxError
+            if isinstance(exc, SandboxError):
+                code, message = "SANDBOX_UNAVAILABLE", "The verification sandbox is unavailable on this server: %s" % exc
+            elif isinstance(exc, (AIQuotaError, DNAExtractionError, AIProviderError)):
                 quota = next((e for e in (exc, exc.__cause__, getattr(exc.__cause__, "__cause__", None))
                               if isinstance(e, AIQuotaError)), None)
                 code = "AI_QUOTA_EXCEEDED" if quota else "AI_PROVIDER_ERROR"
@@ -381,6 +388,39 @@ class PipelineExecutor:
     # ------------------------------------------------------------------
     # Stages 5 + 6
     # ------------------------------------------------------------------
+    async def _check_application(self, job_id: str, synthesis, emitter, app_dir=None,
+                                 stage: PipelineStage = PipelineStage.SYNTHESIZING) -> list[str]:
+        """Execute the app's checks in the sandbox; returns reasons for any that failed.
+
+        Called on the synthesized code, and again on the repaired copy when repair changed it:
+        the final checks must describe the application that is exported, not an earlier version."""
+        from pathlib import Path as _P
+
+        from lazarus.config import settings
+        from lazarus.engine.appcheck import failures, run_app_checks
+        from lazarus.engine.targets import get_target
+
+        repaired = app_dir is not None
+        label = "repaired application" if repaired else "generated application"
+        emitter.emit(stage, EventType.PROGRESS,
+                     "Checking the %s in the sandbox (compile, import, migration, HTTP contract tests)..." % label)
+        job = self.job_store.get_job(job_id)
+        target = get_target(job.sample_id) if job is not None and job.sample_id else None
+        fixture_db = target.fixture_db_dir if target else str(_P(settings.jobs_root))
+        root = _P(app_dir) if repaired else _P(settings.jobs_root) / job_id / "generated"
+        checks = await asyncio.to_thread(run_app_checks, root, synthesis.synthesis_changes, fixture_db)
+        if repaired:
+            synthesis.checks_as_synthesized = synthesis.checks
+            synthesis.checks_target = "after repair"
+        synthesis.checks = checks
+        self.job_store.save_stage_result(job_id, PipelineStage.SYNTHESIZING.value, "completed",
+                                         synthesis.model_dump_json())
+        for c in checks:
+            emitter.emit(stage, EventType.PROGRESS, "%s: %s" % ("PASS" if c.ok else "FAIL", c.name))
+        bad = failures(checks)
+        emitter.emit(stage, EventType.PROGRESS, "%d/%d %s checks passed" % (len(checks) - len(bad), len(checks), label))
+        return ["%s%s" % ("(after repair) " if repaired else "", b) for b in bad]
+
     def _skip_ai_stages(self, job_id: str, emitter) -> list[str]:
         reason = ("Not performed: deterministic mode makes no AI calls, so DNA extraction, "
                   "specification reconstruction and synthesis were skipped.")
@@ -399,7 +439,8 @@ class PipelineExecutor:
 
     async def _verify_and_repair(self, job, job_id: str, dna, specs, provider, emitter,
                                  synthesis_dir: Optional[str] = None,
-                                 extra_reasons: Optional[list[str]] = None) -> None:
+                                 extra_reasons: Optional[list[str]] = None,
+                                 app_reasons: Optional[list[str]] = None, synthesis=None) -> None:
         import asyncio
         import json as _json
         from pathlib import Path
@@ -411,7 +452,8 @@ class PipelineExecutor:
         from lazarus.engine.stage import annotate_traceability, run_engine
         from lazarus.engine.targets import get_target
 
-        reasons = list(extra_reasons or [])
+        app_reasons = list(app_reasons or [])
+        reasons = list(extra_reasons or []) + app_reasons
         self.job_store.update_job_stage(job_id, PipelineStage.VERIFYING)
         target = get_target(job.sample_id) if job.source_type == "sample" else None
 
@@ -484,8 +526,12 @@ class PipelineExecutor:
             statuses = rule_statuses(dna, result.final_report, rule_lookup_from_dna(dna))
             self.job_store.save_stage_result(job_id, PipelineStage.EXTRACTING_DNA.value, "completed",
                                              apply_statuses(dna, statuses).model_dump_json())
-        reasons += result.state_reasons
-        final_state = "PARTIALLY_VERIFIED" if extra_reasons else result.final_state
+        if synthesis is not None and result.repaired_dir:
+            # Repair changed the code, and the repaired copy is what gets exported: check that one.
+            app_reasons = await self._check_application(job_id, synthesis, emitter, app_dir=result.repaired_dir,
+                                                        stage=PipelineStage.REPAIRING)
+        reasons = list(extra_reasons or []) + app_reasons + result.state_reasons
+        final_state = "PARTIALLY_VERIFIED" if (extra_reasons or app_reasons) else result.final_state
         self._save_meta(job_id, state_reasons=reasons, verification_target=target.label,
                         is_controlled_demonstration=target.is_controlled_demonstration)
         final = PipelineStage[final_state]

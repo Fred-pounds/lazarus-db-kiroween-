@@ -66,246 +66,93 @@ class ApplicationSynthesizer:
         specs: SpecArtifacts,
         job_id: str,
         jobs_root: str,
-        bundle: SourceBundle | None = None,
+        bundle: SourceBundle,
     ) -> SynthesisResult:
-        generated_files = []
-        synthesis_changes = []
-        core_specs: list = []
-        if bundle is not None:
-            core_files, core_specs, core_changes = await self._generate_contract_core(bundle, job_id)
-            generated_files.extend(core_files)
-            synthesis_changes.extend(core_changes)
+        """What the model writes: app/core/* (the ported business functions) and the HTTP routes.
+        Everything else is deterministic (lazarus.engine.appkit), derived from the translated schema."""
+        from lazarus.engine.appkit import scaffold_files
+
+        if bundle is None:
+            raise ValueError("a SourceBundle is required: the application is ported from the legacy source")
+        core_files, core_specs, schema_changes = await self._generate_contract_core(bundle, job_id)
+        generated_files: list[GeneratedFile] = list(core_files)
+        synthesis_changes = list(schema_changes) + self._derive_changes(dna)
 
         if self.progress_callback:
-            await self.progress_callback("Synthesizing SQLAlchemy models...")
-
-        models_code = await self._generate_models(dna)
-        generated_files.append(GeneratedFile(
-            path="app/models.py",
-            content=models_code,
-            file_type="model",
-            rule_ids=[e.entity_id for e in dna.database_entities],
-        ))
-
-        if self.progress_callback:
-            await self.progress_callback("Synthesizing Pydantic schemas...")
-
-        schemas_code = await self._generate_schemas(dna)
-        generated_files.append(GeneratedFile(
-            path="app/schemas.py",
-            content=schemas_code,
-            file_type="schema",
-            rule_ids=[r.rule_id for r in dna.business_rules],
-        ))
-
-        if self.progress_callback:
-            await self.progress_callback("Synthesizing business logic...")
-
-        services_code, service_changes = await self._generate_services(dna)
-        generated_files.append(GeneratedFile(
-            path="app/services.py",
-            content=services_code,
-            file_type="endpoint",
-            rule_ids=[r.rule_id for r in dna.business_rules],
-        ))
-        synthesis_changes.extend(service_changes)
-
-        if self.progress_callback:
-            await self.progress_callback("Synthesizing FastAPI endpoints...")
-
+            await self.progress_callback("Synthesizing FastAPI routes over app/core...")
         router_code = await self._generate_router(dna, core_specs)
-        generated_files.append(GeneratedFile(
-            path="app/routers/main.py",
-            content=router_code,
-            file_type="endpoint",
-            rule_ids=[r.rule_id for r in dna.business_rules],
-        ))
+        generated_files.append(GeneratedFile(path="app/routers/__init__.py", content="", file_type="config", rule_ids=[]))
+        generated_files.append(GeneratedFile(path="app/routers/main.py", content=router_code, file_type="endpoint",
+                                             rule_ids=[r.rule_id for r in dna.business_rules]))
 
-        # Generate supporting files
-        db_code = self._generate_database()
-        generated_files.append(GeneratedFile(path="app/database.py", content=db_code, file_type="config", rule_ids=[]))
+        legacy_sql = {f.path: f.content for f in bundle.files if f.path.endswith(".sql")}
+        ddl = "\n".join(c for c in legacy_sql.values() if "create table" in c.lower())
+        seed = "\n".join(c for p, c in legacy_sql.items() if "seed" in p.lower() and "insert" in c.lower()) or None
+        for path, content in scaffold_files(ddl, seed).items():
+            kind = ("test" if path.startswith("tests/") else
+                    "migration" if path.startswith("alembic") or path.endswith("seed.sql") else "config")
+            generated_files.append(GeneratedFile(path=path, content=content, file_type=kind, rule_ids=[]))
 
-        main_code = self._generate_main()
-        generated_files.append(GeneratedFile(path="app/main.py", content=main_code, file_type="config", rule_ids=[]))
+        generated_files.append(GeneratedFile(path="README.md", content=self._generate_readme(dna), file_type="config", rule_ids=[]))
+        generated_files.append(GeneratedFile(path="MIGRATION_NOTES.md",
+                                             content=self._generate_migration_notes(synthesis_changes),
+                                             file_type="config", rule_ids=[]))
+        generated_files.extend(self._generate_kiro_artifacts(specs))
 
-        migration_code = await self._generate_migration(dna)
-        generated_files.append(GeneratedFile(path="alembic/versions/001_initial.py", content=migration_code, file_type="migration", rule_ids=[]))
-
-        alembic_ini = self._generate_alembic_ini()
-        generated_files.append(GeneratedFile(path="alembic.ini", content=alembic_ini, file_type="config", rule_ids=[]))
-
-        alembic_env = self._generate_alembic_env()
-        generated_files.append(GeneratedFile(path="alembic/env.py", content=alembic_env, file_type="config", rule_ids=[]))
-
-        test_code = await self._generate_tests(dna)
-        generated_files.append(GeneratedFile(path="tests/test_api.py", content=test_code, file_type="test", rule_ids=[r.rule_id for r in dna.business_rules]))
-
-        requirements_txt = self._generate_requirements()
-        generated_files.append(GeneratedFile(path="requirements.txt", content=requirements_txt, file_type="config", rule_ids=[]))
-
-        dockerfile = self._generate_dockerfile()
-        generated_files.append(GeneratedFile(path="Dockerfile", content=dockerfile, file_type="config", rule_ids=[]))
-
-        docker_compose = self._generate_docker_compose()
-        generated_files.append(GeneratedFile(path="docker-compose.yml", content=docker_compose, file_type="config", rule_ids=[]))
-
-        readme = self._generate_readme(dna)
-        generated_files.append(GeneratedFile(path="README.md", content=readme, file_type="config", rule_ids=[]))
-
-        migration_notes = self._generate_migration_notes(synthesis_changes)
-        generated_files.append(GeneratedFile(path="MIGRATION_NOTES.md", content=migration_notes, file_type="config", rule_ids=[]))
-
-        # Generate .kiro artifacts
-        kiro_files = self._generate_kiro_artifacts(specs)
-        generated_files.extend(kiro_files)
-
-        # Write files to disk
         output_dir = Path(jobs_root) / job_id / "generated"
         output_dir.mkdir(parents=True, exist_ok=True)
         for gf in generated_files:
             file_path = output_dir / gf.path
             file_path.parent.mkdir(parents=True, exist_ok=True)
-            file_path.write_text(gf.content, encoding='utf-8')
-
+            file_path.write_text(gf.content, encoding="utf-8")
         return SynthesisResult(
-            job_id=job_id,
-            completed_at=datetime.now(timezone.utc),
-            files=generated_files,
-            synthesis_changes=synthesis_changes,
-            generation_model=type(self.provider).__name__,
-            docker_compose_valid=True,
-            baseline_hash=None,
+            job_id=job_id, completed_at=datetime.now(timezone.utc), files=generated_files,
+            synthesis_changes=synthesis_changes, generation_model=type(self.provider).__name__,
+            docker_compose_valid=True, baseline_hash=None,
         )
 
-    async def _generate_models(self, dna: SoftwareDNA) -> str:
-        entities_desc = json.dumps([
-            {
-                "table": e.table_name,
-                "columns": [{"name": c.name, "type": c.type, "nullable": c.nullable, "pk": c.primary_key} for c in e.columns],
-                "relationships": e.relationships,
-            }
-            for e in dna.database_entities
-        ], indent=2)
-
-        prompt = f"""Generate SQLAlchemy 2.x Python 3.11 models for these database entities:
-
-{entities_desc}
-
-Requirements:
-1. Use `from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship`
-2. Use `from sqlalchemy import String, Integer, Float, DateTime, ForeignKey, func`
-3. Use `Mapped[type]` annotations with `mapped_column()`
-4. Include `__tablename__` for each model
-5. Use `Optional[X]` for nullable columns
-6. Add `created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())`
-7. NO raw SQL string interpolation anywhere
-8. Include `from __future__ import annotations`
-
-Return ONLY the Python code, no markdown."""
-
-        return await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0)
-
-    async def _generate_schemas(self, dna: SoftwareDNA) -> str:
-        operations = [{"name": r.name, "inputs": r.inputs, "outputs": r.outputs} for r in dna.business_rules]
-
-        prompt = f"""Generate Pydantic v2 schemas for a FastAPI application.
-
-Business operations: {json.dumps(operations, indent=2)}
-
-Requirements:
-1. Import from pydantic: BaseModel, Field, field_validator
-2. Create Request and Response schemas for each operation
-3. Use proper Python 3.11 type hints
-4. Add field validation where appropriate (e.g., quantity > 0, price > 0)
-5. Include a base schema with common fields
-
-Return ONLY the Python code."""
-
-        return await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0)
-
-    async def _generate_services(self, dna: SoftwareDNA) -> tuple[str, list[SynthesisChange]]:
-        changes = []
-
-        # Identify rules that need special handling
+    def _derive_changes(self, dna: SoftwareDNA) -> list[SynthesisChange]:
+        """Intentional / preserved behaviour recorded from the DNA (not from model output).
+        Whether the generated code really does this is checked separately (lazarus.engine.appcheck)."""
+        changes: list[SynthesisChange] = []
         int_div_rules = [
             r for r in dna.business_rules
             if r.category.value == "BOUNDARY_CONDITION" or "integer division" in r.description.lower()
         ]
+        # Keyed on what the rule says, not on its category label: an SQL-injection rule is "SECURITY"
+        # too, and must not claim a password-hashing migration.
         security_rules = [
             r for r in dna.business_rules
-            if r.category.value == "SECURITY"
-            or "password" in r.description.lower()
-            or "hash" in r.description.lower()
+            if any(word in (r.name + " " + r.description).lower() for word in ("password", "hash"))
         ]
-
         for rule in int_div_rules:
             changes.append(SynthesisChange(
-                change_type=SynthesisChangeType.BEHAVIOR_PRESERVED,
-                rule_id=rule.rule_id,
+                change_type=SynthesisChangeType.BEHAVIOR_PRESERVED, rule_id=rule.rule_id,
                 description=f"Integer division preserved for {rule.name}",
                 legacy_pattern="x / y  # Python 2 integer division on int operands",
                 modern_pattern="x // y  # Python 3 floor division preserves Python 2 integer semantics",
-                rationale=(
-                    "Python 2 / operator on integers truncates toward zero; "
-                    "Python 3 / returns float. Using // preserves the legacy business behavior."
-                ),
+                rationale=("Python 2 '/' on two integers floors (rounds toward negative infinity) and returns an int; "
+                           "Python 3 '/' returns a float. '//' preserves the legacy result. Confirmed or refuted by "
+                           "differential verification, not assumed."),
             ))
-
         for rule in security_rules:
             changes.append(SynthesisChange(
-                change_type=SynthesisChangeType.INTENTIONAL_SECURITY_IMPROVEMENT,
-                rule_id=rule.rule_id,
-                description="Replaced insecure MD5 password hashing with Argon2id",
-                legacy_pattern="hashlib.md5(password.encode()).hexdigest()",
+                change_type=SynthesisChangeType.INTENTIONAL_SECURITY_IMPROVEMENT, rule_id=rule.rule_id,
+                description="Replace weak password hashing with Argon2id",
+                legacy_pattern="hashlib.md5(password).hexdigest()",
                 modern_pattern="argon2.PasswordHasher().hash(password)",
-                rationale=(
-                    "MD5 is cryptographically broken for password storage. "
-                    "Argon2id is the current recommended algorithm per OWASP."
-                ),
+                rationale=("MD5/SHA-1 are unsuitable for password storage; Argon2id is the OWASP recommendation. "
+                           "Existing hashes must be re-hashed on next login (see MIGRATION_NOTES.md)."),
             ))
+        return changes
 
-        rule_descriptions = json.dumps([
-            {
-                "rule_id": r.rule_id,
-                "name": r.name,
-                "description": r.description,
-                "category": r.category,
-                "preconditions": r.preconditions,
-                "postconditions": r.postconditions,
-                "error_behavior": r.error_behavior,
-                "invariants": r.invariants,
-            }
-            for r in dna.business_rules
-        ], indent=2)
 
-        int_div_rule_ids = [r.rule_id for r in int_div_rules]
 
-        prompt = f"""Generate a Python 3.11 services.py file implementing business logic for a FastAPI application.
 
-Business rules to implement:
-{rule_descriptions}
 
-CRITICAL REQUIREMENTS:
-1. Use SQLAlchemy 2.x async sessions: `from sqlalchemy.ext.asyncio import AsyncSession`
-2. For ANY calculation involving tier-based discounts or price calculations that uses integer arithmetic:
-   - Use `//` (floor division) NOT `/`
-   - Add comment: `# Preserved from legacy: integer division semantics (Python 2 behavior)`
-   - This applies to rules with IDs: {int_div_rule_ids}
-3. For password hashing: use `from argon2 import PasswordHasher` NOT hashlib.md5
-4. All database queries must use SQLAlchemy ORM - NO raw SQL string formatting
-5. Raise ValueError for invalid inputs (negative quantities, insufficient stock, etc.)
-6. Use database transactions for order creation and cancellation
-7. Import models from app.models
-
-Return ONLY the Python code."""
-
-        code = await self.provider.complete_text(prompt, max_retries=3, timeout_s=90.0)
-        return code, changes
-
-    async def _generate_router(self, dna: SoftwareDNA, core_specs: list | None = None) -> str:
-        if core_specs:
-            signatures = ["app.core.%s.%s(%s)" % (f.module, f.name, ", ".join(f.params)) for f in core_specs]
-            prompt = f"""Generate a FastAPI router module (app/routers/main.py) exposing these synchronous
+    async def _generate_router(self, dna: SoftwareDNA, core_specs: list) -> str:
+        signatures = ["app.core.%s.%s(%s)" % (f.module, f.name, ", ".join(f.params)) for f in core_specs]
+        prompt = f"""Generate a FastAPI router module (app/routers/main.py) exposing these synchronous
 business functions over HTTP. Import them from app.core and call them; do not reimplement logic.
 
 Functions:
@@ -313,73 +160,16 @@ Functions:
 
 Requirements:
 1. `router = APIRouter()`; plain `def` endpoints (the core functions are synchronous).
-2. Validate request bodies and query parameters with Pydantic models from app.schemas or inline.
+2. Validate request bodies and query parameters with Pydantic models defined in this file.
 3. Map ValueError to HTTP 409 with str(exc) as detail, TypeError to 422, a None lookup result to 404.
-4. No SQL in this file.
+4. Return each core function's result UNCHANGED. Do not declare a response_model, and do not convert,
+   round or re-type numbers: an int the core returns must stay an int in the JSON (the core was verified
+   against the legacy program; the HTTP layer must not alter its values).
+5. No SQL in this file.
 Return ONLY the Python code."""
-            return _strip_fences(await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0))
-        endpoints = [
-            {"name": r.name, "operation": r.description, "inputs": r.inputs[:3]}
-            for r in dna.business_rules[:10]
-        ]
+        return _strip_fences(await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0))
 
-        prompt = f"""Generate a FastAPI router file for these business operations:
 
-{json.dumps(endpoints, indent=2)}
-
-Requirements:
-1. `from fastapi import APIRouter, Depends, HTTPException`
-2. `from sqlalchemy.ext.asyncio import AsyncSession`
-3. Import schemas from app.schemas and services from app.services
-4. Use proper HTTP methods (GET for queries, POST for creation, DELETE for cancellation)
-5. Use `Annotated[AsyncSession, Depends(get_db)]` pattern
-6. Return appropriate HTTP status codes (404 for not found, 422 for validation errors)
-7. No raw SQL
-
-Return ONLY the Python code."""
-
-        return await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0)
-
-    async def _generate_migration(self, dna: SoftwareDNA) -> str:
-        tables = json.dumps([
-            {
-                "table": e.table_name,
-                "columns": [{"name": c.name, "type": c.type, "nullable": c.nullable, "pk": c.primary_key} for c in e.columns],
-            }
-            for e in dna.database_entities
-        ], indent=2)
-
-        prompt = f"""Generate an Alembic migration file creating these PostgreSQL tables:
-
-{tables}
-
-Requirements:
-1. Import `from alembic import op; import sqlalchemy as sa`
-2. Set `revision = '001'`, `down_revision = None`, `branch_labels = None`, `depends_on = None`
-3. Create all tables in `upgrade()` function
-4. Drop all tables in `downgrade()` function
-5. Map SQLite types to PostgreSQL: TEXT->String, INTEGER->Integer, REAL->Numeric(10,2)
-6. Add proper constraints: NOT NULL, PRIMARY KEY, FOREIGN KEY
-
-Return ONLY the Python code."""
-
-        return await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0)
-
-    async def _generate_tests(self, dna: SoftwareDNA) -> str:
-        operations = [r.name for r in dna.business_rules[:8]]
-
-        prompt = f"""Generate pytest tests for a FastAPI application with these operations: {operations}
-
-Requirements:
-1. Use `from fastapi.testclient import TestClient`
-2. Use pytest fixtures for test database setup
-3. Test each operation with valid input (expect 200)
-4. Test each operation with invalid input (expect 422 or 400)
-5. Import app from app.main
-
-Return ONLY the Python code."""
-
-        return await self.provider.complete_text(prompt, max_retries=3, timeout_s=60.0)
 
     async def _generate_contract_core(self, bundle: SourceBundle, job_id: str):
         """Contract v1 layer (lazarus.engine.contract): deterministic db/schema, AI-written modules."""
@@ -453,139 +243,47 @@ LEGACY SOURCE:
 Return ONLY the Python code for app/core/{module}.py."""
         return _strip_fences(await self.provider.complete_text(prompt, max_retries=3, timeout_s=90.0))
 
-    def _generate_database(self) -> str:
-        return '''"""Database connection setup."""
-from __future__ import annotations
-import os
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase
-
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://lazarus:lazarus@localhost:5432/lazarus")
-# Convert sync URL to async if needed
-if DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
-
-engine = create_async_engine(DATABASE_URL, echo=False)
-AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
-class Base(DeclarativeBase):
-    pass
 
 
-async def get_db():
-    async with AsyncSessionLocal() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-'''
-
-    def _generate_main(self) -> str:
-        return '''"""FastAPI application entry point."""
-from __future__ import annotations
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from app.database import engine, Base
-from app.routers.main import router
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    yield
-
-
-app = FastAPI(
-    title="Resurrected Application",
-    description="AI-generated by Lazarus DB - modernized from legacy Python 2 source",
-    version="1.0.0",
-    lifespan=lifespan,
-)
-
-app.include_router(router)
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
-'''
-
-    def _generate_requirements(self) -> str:
-        return """fastapi==0.115.0
-uvicorn[standard]==0.30.6
-pydantic==2.9.2
-sqlalchemy==2.0.35
-alembic==1.13.3
-asyncpg==0.29.0
-psycopg[binary]==3.2.3
-argon2-cffi==23.1.0
-pytest==8.3.3
-pytest-asyncio==0.24.0
-httpx==0.27.2
-"""
-
-    def _generate_dockerfile(self) -> str:
-        return """FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-"""
-
-    def _generate_docker_compose(self) -> str:
-        return """services:
-  app:
-    build: .
-    ports: ["8000:8000"]
-    environment:
-      - DATABASE_URL=postgresql://lazarus:lazarus@postgres:5432/lazarus_app
-    depends_on: [postgres]
-  postgres:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: lazarus
-      POSTGRES_PASSWORD: lazarus
-      POSTGRES_DB: lazarus_app
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-volumes:
-  pg_data:
-"""
 
     def _generate_readme(self, dna: SoftwareDNA) -> str:
         rule_names = [r.name for r in dna.business_rules]
         return f"""# Resurrected Application
 
-> **AI-generated by Lazarus DB** — modernized from legacy Python 2 + SQLite source.
-> This application was not authored by a human engineer or by Kiro.
+> **AI-generated by Lazarus DB**: modernized from legacy Python 2 + SQLite source.
+> The business functions in `app/core/` and the routes in `app/routers/` were written by an AI model.
+> The entry point, migration, Docker files and tests are deterministic templates.
+> Not authored by a human engineer or by Kiro.
 
-## Business Rules Preserved
+## Business rules preserved
 
 {chr(10).join(f'- {name}' for name in rule_names)}
 
-## Quick Start
+## Quick start
 
 ```bash
-docker compose up
+docker compose up        # applies the migration, then serves the API on http://localhost:8000
 ```
 
-The API will be available at http://localhost:8000
-API docs: http://localhost:8000/docs
+API docs: http://localhost:8000/docs. `GET /health` returns 503 until the database is reachable.
 
-## Running Tests
+## Layout
+
+- `app/core/`: the business functions. This is the layer that was differentially verified against the legacy program.
+- `app/routers/main.py`: HTTP routes. They must return core values unchanged; `tests/test_http_contract.py` checks that.
+- `alembic/`: migration generated from the legacy schema (`app/core/schema.sql` is the same schema).
+- `scripts/migrate_sqlite_to_postgres.py`: copies legacy data (refuses a non-empty target, all-or-nothing).
+
+## Tests
 
 ```bash
 pip install -r requirements.txt
-pytest tests/
+DATABASE_URL=postgresql+psycopg://user:pw@localhost:5432/db pytest tests/   # WIPES that database
 ```
 
-## Migration Notes
+## Migration notes
 
 See `MIGRATION_NOTES.md` for credential migration requirements and intentional behavior changes.
 """
@@ -618,85 +316,7 @@ See `MIGRATION_NOTES.md` for credential migration requirements and intentional b
 
         return "".join(lines)
 
-    def _generate_alembic_ini(self) -> str:
-        return """[alembic]
-script_location = alembic
-sqlalchemy.url = postgresql://lazarus:lazarus@localhost:5432/lazarus_app
 
-[loggers]
-keys = root,sqlalchemy,alembic
-
-[handlers]
-keys = console
-
-[formatters]
-keys = generic
-
-[logger_root]
-level = WARN
-handlers = console
-qualname =
-
-[logger_sqlalchemy]
-level = WARN
-handlers =
-qualname = sqlalchemy.engine
-
-[logger_alembic]
-level = INFO
-handlers =
-qualname = alembic
-
-[handler_console]
-class = StreamHandler
-args = (sys.stderr,)
-level = NOTSET
-formatter = generic
-
-[formatter_generic]
-format = %(levelname)-5.5s [%(name)s] %(message)s
-datefmt = %H:%M:%S
-"""
-
-    def _generate_alembic_env(self) -> str:
-        return '''"""Alembic environment configuration."""
-from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool
-from alembic import context
-import os
-
-config = context.config
-
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
-
-target_metadata = None
-
-
-def run_migrations_offline() -> None:
-    url = os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
-    context.configure(url=url, target_metadata=target_metadata, literal_binds=True)
-    with context.begin_transaction():
-        context.run_migrations()
-
-
-def run_migrations_online() -> None:
-    configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = os.getenv(
-        "DATABASE_URL", configuration.get("sqlalchemy.url", "")
-    )
-    connectable = engine_from_config(configuration, prefix="sqlalchemy.", poolclass=pool.NullPool)
-    with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
-        with context.begin_transaction():
-            context.run_migrations()
-
-
-if context.is_offline_mode():
-    run_migrations_offline()
-else:
-    run_migrations_online()
-'''
 
     def _generate_kiro_artifacts(self, specs: SpecArtifacts) -> list[GeneratedFile]:
         files = []

@@ -33,10 +33,49 @@ DEFECT_OLD = "discount_cents = (unit_price_cents * discount_pct) // 100"
 DEFECT_NEW = "discount_cents = (unit_price_cents * discount_pct) / 100"
 
 
+ROUTER = """from fastapi import APIRouter, HTTPException, Query
+from app.core import inventory, orders, pricing
+router = APIRouter()
+
+
+@router.get("/products")
+def list_products():
+    return inventory.get_all_products()
+
+
+@router.get("/products/{product_id}")
+def get_product(product_id: int):
+    product = inventory.get_product(product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return product
+
+
+@router.get("/orders")
+def list_orders():
+    return orders.list_orders()
+
+
+@router.get("/quote")
+def quote(quantity: int = Query(ge=0), unit_price: float = Query(gt=0)):
+    pct, total = pricing.calculate_discount(quantity, unit_price)
+    return {"discount_pct": pct, "total_amount": total}
+
+
+@router.get("/tier")
+def tier(quantity: int = Query(ge=0)):
+    return {"discount_pct": pricing.get_discount_tier(quantity)}
+"""
+ROUTER_COERCING = ROUTER.replace('{"discount_pct": pct, "total_amount": total}',
+                                 '{"discount_pct": pct, "total_amount": float(total)}')
+
+
 class ScriptedModel(AIProvider):
     """Test double for an LLM provider (see module docstring)."""
 
-    def __init__(self, defective_pricing: bool = False, bad_first_patch: bool = False):
+    def __init__(self, defective_pricing: bool = False, bad_first_patch: bool = False,
+                 coercing_router: bool = False):
+        self.coercing_router = coercing_router
         self.defective_pricing = defective_pricing
         self.bad_first_patch = bad_first_patch
         self.patch_prompts: list[str] = []
@@ -60,6 +99,8 @@ class ScriptedModel(AIProvider):
 
     async def complete_text(self, prompt, *, max_retries=3, timeout_s=60.0):
         self.sent_to_model.append(prompt)
+        if prompt.startswith("Generate a FastAPI router"):
+            return ROUTER_COERCING if self.coercing_router else ROUTER
         for module in ("inventory", "orders", "pricing"):
             if "as `app/core/%s.py`" % module in prompt:
                 code = (REFERENCE / (module + ".py")).read_text()
@@ -121,6 +162,8 @@ def test_correct_generated_application_is_verified_differentially(pipeline):
     assert report.verification_summary.unexpected_divergences == 0 and report.repair_history == []
     assert report.business_rules, "DNA from stage 2 is in the report"
     assert report.verification_summary.is_complete_equivalence_claimed is False
+    # The synthesized application itself was built and exercised in the sandbox.
+    assert report.application_checks and all(c["ok"] for c in report.application_checks), report.application_checks
     # Traceability chain is complete: rule -> requirement -> implementation -> tests, and statuses moved off PENDING.
     links = report.traceability_map.links
     assert all(l.requirement_ids for l in links.values())
@@ -149,6 +192,10 @@ def test_model_division_mistake_is_detected_in_generated_code_and_repaired(pipel
     assert report.verification_summary.unexpected_divergences == 0
     assert report.repair_summary["final_evaluation_divergences"] == 0
     assert job.stage == "VERIFIED"
+    # The application checks describe the exported (repaired) code; the as-synthesized run is kept as evidence.
+    assert report.application_checks_target == "after repair"
+    assert report.application_checks and all(c["ok"] for c in report.application_checks)
+    assert len(report.application_checks_as_synthesized) == len(report.application_checks)
     # After repair the rule that owned the defect is VERIFIED again (status reflects the final result).
     discount = next(r for r in report.business_rules if any("pricing.py" in e.file_path for e in r.source_evidence))
     assert discount.verification_status.value == "VERIFIED"
@@ -206,3 +253,13 @@ def test_ai_failure_fails_the_job_without_fabricating_results(pipeline):
         assert JobStore(s).get_stage_result(job_id, "EXTRACTING_DNA") is None
         assert JobStore(s).get_stage_result(job_id, "ENGINE") is None
     assert "DNA extraction failed" in job.error_json
+
+
+def test_router_that_retypes_core_numbers_is_flagged_by_app_checks(pipeline):
+    _runner_ok()
+    run, store = pipeline
+    job_id = run(ScriptedModel(coercing_router=True))
+    job, report = _report(job_id)
+    assert job.stage == "PARTIALLY_VERIFIED", (job.stage, report.state_reasons)
+    failed = [c for c in report.application_checks if not c["ok"]]
+    assert failed and any("generated tests" in c["name"].lower() for c in failed), report.application_checks

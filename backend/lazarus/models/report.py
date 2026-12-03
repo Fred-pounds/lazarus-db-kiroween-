@@ -44,5 +44,8 @@ class ResurrectionReport(BaseModel):
     invariants: list[dict[str, Any]] = Field(default_factory=list)
     counterexamples: list[dict[str, Any]] = Field(default_factory=list)
     repair_summary: Optional[dict[str, Any]] = None
+    application_checks: list[dict[str, Any]] = Field(default_factory=list)   # sandboxed checks of the exported app
+    application_checks_target: Optional[str] = None                          # "as synthesized" or "after repair"
+    application_checks_as_synthesized: list[dict[str, Any]] = Field(default_factory=list)
     replay_of: Optional[str] = None
     notes: list[str] = Field(default_factory=list)

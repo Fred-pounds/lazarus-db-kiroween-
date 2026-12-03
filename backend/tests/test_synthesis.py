@@ -105,6 +105,19 @@ def _make_specs(job_id: str = "test-job") -> SpecArtifacts:
     )
 
 
+def _bundle():
+    """A small legacy source bundle: one business module and its schema."""
+    from lazarus.models.source import DetectedLanguage, SourceBundle, SourceFile
+    files = [
+        SourceFile(path="pricing.py", language=DetectedLanguage.PYTHON2, size_bytes=60,
+                   content="def calculate_discount(quantity, unit_price):\n    return quantity / 2\n"),
+        SourceFile(path="schema.sql", language=DetectedLanguage.SQL, size_bytes=60,
+                   content="CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n"),
+    ]
+    return SourceBundle(job_id="test-job", files=files, root_hash="h", file_count=2,
+                        detected_primary_language=DetectedLanguage.PYTHON2)
+
+
 def _make_mock_provider(response: str = "# generated code\npass\n") -> Any:
     provider = MagicMock()
     provider.complete_text = AsyncMock(return_value=response)
@@ -179,7 +192,7 @@ class TestIntegerDivisionChanges:
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         preserved = [
             c for c in result.synthesis_changes
@@ -199,7 +212,7 @@ class TestIntegerDivisionChanges:
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         preserved = [
             c for c in result.synthesis_changes
@@ -217,7 +230,7 @@ class TestIntegerDivisionChanges:
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         preserved = [
             c for c in result.synthesis_changes
@@ -241,14 +254,14 @@ class TestSecurityChanges:
             "BR-aabbccdd-0001",
             name="Authenticate user",
             category=RuleCategory.SECURITY,
-            description="Verify user credentials",
+            description="Verify the user password hash against the stored value",
         )
         dna = _make_dna(rules=[sec_rule])
         specs = _make_specs()
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         security = [
             c for c in result.synthesis_changes
@@ -268,7 +281,7 @@ class TestSecurityChanges:
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         security = [
             c for c in result.synthesis_changes
@@ -280,13 +293,14 @@ class TestSecurityChanges:
         sec_rule = _make_rule(
             "BR-aabbccdd-0001",
             category=RuleCategory.SECURITY,
+            description="Passwords are hashed with MD5 before storage",
         )
         dna = _make_dna(rules=[sec_rule])
         specs = _make_specs()
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         security = [
             c for c in result.synthesis_changes
@@ -296,13 +310,14 @@ class TestSecurityChanges:
         assert any("argon2" in c.modern_pattern.lower() for c in security)
 
     def test_security_change_references_md5_in_legacy_pattern(self):
-        sec_rule = _make_rule("BR-aabbccdd-0001", category=RuleCategory.SECURITY)
+        sec_rule = _make_rule("BR-aabbccdd-0001", category=RuleCategory.SECURITY,
+                              description="Passwords are hashed with MD5 before storage")
         dna = _make_dna(rules=[sec_rule])
         specs = _make_specs()
         provider = _make_mock_provider()
 
         synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth"))
+        result = asyncio.run(synthesizer.synthesize(dna, specs, "test-job", "/tmp/test-synth", bundle=_bundle()))
 
         security = [
             c for c in result.synthesis_changes
@@ -453,62 +468,55 @@ class TestGenerateKiroArtifacts:
 # ---------------------------------------------------------------------------
 
 
-class TestStaticConfigFiles:
-    def _synth(self) -> ApplicationSynthesizer:
-        return ApplicationSynthesizer(_make_mock_provider())
+class TestDeterministicScaffolding:
+    """Everything that is not the ported business code comes from lazarus.engine.appkit templates."""
 
-    def test_dockerfile_uses_python311_slim(self):
-        content = self._synth()._generate_dockerfile()
-        assert "python:3.11-slim" in content
+    def test_dockerfile_uses_python311_slim_and_exposes_8000(self):
+        from lazarus.engine.appkit import DOCKERFILE
+        assert "python:3.11-slim" in DOCKERFILE and "8000" in DOCKERFILE
 
-    def test_dockerfile_exposes_port_8000(self):
-        content = self._synth()._generate_dockerfile()
-        assert "8000" in content
+    def test_container_applies_the_migration_before_serving(self):
+        """The first real run of a generated app returned 500s because nothing created the schema."""
+        from lazarus.engine.appkit import DOCKERFILE
+        cmd = [l for l in DOCKERFILE.splitlines() if l.startswith("CMD")][0]
+        assert cmd.index("alembic upgrade head") < cmd.index("uvicorn")
 
-    def test_docker_compose_has_postgres_service(self):
-        content = self._synth()._generate_docker_compose()
-        assert "postgres" in content
+    def test_compose_waits_for_a_healthy_postgres(self):
+        from lazarus.engine.appkit import COMPOSE
+        assert "postgres:15" in COMPOSE and "pg_isready" in COMPOSE and "service_healthy" in COMPOSE
 
-    def test_docker_compose_has_app_service(self):
-        content = self._synth()._generate_docker_compose()
-        assert "app:" in content
+    def test_requirements_are_pinned_and_complete(self):
+        from lazarus.engine.appkit import REQUIREMENTS
+        lines = [l for l in REQUIREMENTS.splitlines() if l.strip()]
+        assert all("==" in l for l in lines), "every dependency must be pinned"
+        names = " ".join(lines)
+        for needed in ("fastapi", "sqlalchemy", "psycopg", "alembic", "argon2", "pydantic", "pytest", "httpx"):
+            assert needed in names
 
-    def test_requirements_txt_includes_fastapi(self):
-        content = self._synth()._generate_requirements()
-        assert "fastapi" in content
+    def test_health_endpoint_checks_the_database(self):
+        from lazarus.engine.appkit import MAIN_PY
+        assert "/health" in MAIN_PY and "SELECT 1" in MAIN_PY and "503" in MAIN_PY
 
-    def test_requirements_txt_includes_sqlalchemy(self):
-        content = self._synth()._generate_requirements()
-        assert "sqlalchemy" in content
+    def test_migration_is_derived_from_the_legacy_schema_with_a_reversal(self):
+        from lazarus.engine.appkit import migration_py
+        code = migration_py("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL);")
+        compile(code, "0001.py", "exec")
+        assert "CREATE TABLE products" in code and "DROP TABLE IF EXISTS products CASCADE" in code
 
-    def test_requirements_txt_includes_argon2(self):
-        content = self._synth()._generate_requirements()
-        assert "argon2" in content
-
-    def test_requirements_txt_includes_pydantic(self):
-        content = self._synth()._generate_requirements()
-        assert "pydantic" in content
-
-    def test_database_py_uses_asyncpg(self):
-        content = self._synth()._generate_database()
-        assert "asyncpg" in content
-
-    def test_database_py_uses_database_url_env(self):
-        content = self._synth()._generate_database()
-        assert "DATABASE_URL" in content
-
-    def test_main_py_imports_fastapi(self):
-        content = self._synth()._generate_main()
-        assert "FastAPI" in content
-
-    def test_main_py_has_health_endpoint(self):
-        content = self._synth()._generate_main()
-        assert "/health" in content
+    def test_contract_test_suite_is_shipped_with_every_application(self):
+        from lazarus.engine.appkit import scaffold_files
+        files = scaffold_files("CREATE TABLE t (id INTEGER PRIMARY KEY);", "INSERT INTO t VALUES (1);")
+        assert {"app/main.py", "alembic/env.py", "alembic/versions/0001_initial.py", "Dockerfile",
+                "docker-compose.yml", "requirements.txt", "tests/test_http_contract.py", "app/core/seed.sql"} <= set(files)
+        compile(files["tests/test_http_contract.py"], "t.py", "exec")
 
 
-# ---------------------------------------------------------------------------
-# T-42: ApplicationSynthesizer.synthesize() writes files to disk
-# ---------------------------------------------------------------------------
+class TestSecurityClaimsAreSpecific:
+    def test_sql_injection_security_rule_does_not_claim_an_argon2_migration(self):
+        rule = _make_rule("BR-aabbccdd-0009", name="SQL injection in product lookup",
+                          category=RuleCategory.SECURITY, description="Query built by string interpolation")
+        changes = ApplicationSynthesizer(_make_mock_provider())._derive_changes(_make_dna(rules=[rule]))
+        assert not [c for c in changes if c.change_type == SynthesisChangeType.INTENTIONAL_SECURITY_IMPROVEMENT]
 
 
 class TestSynthesizerWritesFiles:
@@ -519,24 +527,32 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-write-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-write-job", str(tmp_path), bundle=_bundle())
         )
 
         output_dir = tmp_path / "test-write-job" / "generated"
         assert output_dir.exists(), f"Output directory not created: {output_dir}"
 
-    def test_synthesize_creates_models_py(self, tmp_path):
-        dna = _make_dna()
-        specs = _make_specs()
-        provider = _make_mock_provider("# models\nclass Product: pass\n")
+    def test_synthesize_no_longer_writes_the_unused_async_layer(self, tmp_path):
+        asyncio.run(ApplicationSynthesizer(_make_mock_provider()).synthesize(
+            _make_dna(), _make_specs(), "test-write-job", str(tmp_path), bundle=_bundle()))
+        out = tmp_path / "test-write-job" / "generated" / "app"
+        for dead in ("models.py", "services.py", "database.py", "schemas.py"):
+            assert not (out / dead).exists(), "%s was never called by anything" % dead
 
-        synthesizer = ApplicationSynthesizer(provider)
-        result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-write-job", str(tmp_path))
-        )
+    def test_synthesize_writes_the_deterministic_scaffold(self, tmp_path):
+        asyncio.run(ApplicationSynthesizer(_make_mock_provider()).synthesize(
+            _make_dna(), _make_specs(), "test-write-job", str(tmp_path), bundle=_bundle()))
+        out = tmp_path / "test-write-job" / "generated"
+        for rel in ("app/main.py", "app/routers/main.py", "app/core/db.py", "app/core/schema.sql",
+                    "alembic/versions/0001_initial.py", "tests/test_http_contract.py",
+                    "scripts/migrate_sqlite_to_postgres.py"):
+            assert (out / rel).is_file(), rel
 
-        models_file = tmp_path / "test-write-job" / "generated" / "app" / "models.py"
-        assert models_file.exists(), "app/models.py not written to disk"
+    def test_synthesize_without_a_bundle_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match="SourceBundle"):
+            asyncio.run(ApplicationSynthesizer(_make_mock_provider()).synthesize(
+                _make_dna(), _make_specs(), "j", str(tmp_path), bundle=None))
 
     def test_synthesize_creates_docker_compose(self, tmp_path):
         dna = _make_dna()
@@ -545,7 +561,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-compose-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-compose-job", str(tmp_path), bundle=_bundle())
         )
 
         compose_file = tmp_path / "test-compose-job" / "generated" / "docker-compose.yml"
@@ -558,7 +574,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-df-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-df-job", str(tmp_path), bundle=_bundle())
         )
 
         df_file = tmp_path / "test-df-job" / "generated" / "Dockerfile"
@@ -571,7 +587,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-req-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-req-job", str(tmp_path), bundle=_bundle())
         )
 
         req_file = tmp_path / "test-req-job" / "generated" / "requirements.txt"
@@ -584,7 +600,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-kiro-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-kiro-job", str(tmp_path), bundle=_bundle())
         )
 
         kiro_dir = tmp_path / "test-kiro-job" / "generated" / ".kiro"
@@ -597,7 +613,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-list-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-list-job", str(tmp_path), bundle=_bundle())
         )
 
         assert isinstance(result.files, list)
@@ -610,7 +626,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-model-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-model-job", str(tmp_path), bundle=_bundle())
         )
 
         assert result.generation_model == type(provider).__name__
@@ -622,7 +638,7 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider)
         result = asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-dc-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-dc-job", str(tmp_path), bundle=_bundle())
         )
 
         assert result.docker_compose_valid is True
@@ -638,7 +654,8 @@ class TestSynthesizerWritesFiles:
 
         synthesizer = ApplicationSynthesizer(provider, progress_callback=capture)
         asyncio.run(
-            synthesizer.synthesize(dna, specs, "test-prog-job", str(tmp_path))
+            synthesizer.synthesize(dna, specs, "test-prog-job", str(tmp_path), bundle=_bundle())
         )
 
-        assert len(progress_messages) >= 3
+        assert len(progress_messages) >= 2
+        assert any("routes" in m for m in progress_messages) and any("app/core" in m for m in progress_messages)

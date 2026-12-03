@@ -80,9 +80,22 @@ make verify-demo        # Controlled Demonstration - Seeded Defect: detect, mini
 make test-engine        # Docker-backed sandbox and end-to-end tests
 ```
 
-What is verified today: hand-written Python 3 ports in `fixtures/modern/` that
-expose the same module-level functions as the legacy code. The AI-synthesized
-FastAPI application from Stage 4 is not yet differentially verified.
+What is verified: in a LIVE job, the AI-synthesized business core (`app/core/*`,
+contract v1) is differentially verified against the legacy program on PostgreSQL.
+The hand-written ports in `fixtures/modern/` are the benchmark and seeded-defect
+targets.
+
+After synthesis, the generated application itself is checked in the same sandbox
+(`lazarus-modern-runtime:2`, built by `make engine-images`): every file compiles,
+`app.main` imports, the Alembic migration builds exactly the columns and
+constraints of `app/core/schema.sql` (twice, and reverses cleanly), and the
+generated HTTP tests pass against PostgreSQL. Those tests call every route, fail
+on any 5xx, and fail when a route returns a core number with a different numeric
+type (for example `45.0` where the verified core returns `45`). Static checks
+reject interpolated SQL, weak password hashing, and an Argon2id claim the code
+does not implement. A failed check makes the job PARTIALLY_VERIFIED and is listed
+in the report. The HTTP layer is checked for crashes and value fidelity, not
+differentially verified route by route.
 
 Hand-written inputs to the verifier (never edited by synthesis or repair):
 `fixtures/differential/inventory-orders/cases.json` (known cases) and
@@ -111,8 +124,8 @@ Docker socket, which is equivalent to root on the host, so never use it on a pub
 
 | Command | What it checks |
 |---|---|
-| `make test-fast` | About 340 unit, API, property and security tests. No Docker. |
-| `make test-engine`, `make test-e2e` | Sandbox controls, real PostgreSQL verification, data migration, and the full LIVE pipeline with a scripted stand-in for the AI. |
+| `make test-fast` | About 370 unit, API, property and security tests. No Docker. |
+| `make test-engine`, `make test-appcheck`, `make test-e2e` | Sandbox controls, real PostgreSQL verification, data migration, the generated application checks, and the full LIVE pipeline with a scripted stand-in for the AI. |
 | `make fixtures` | Static autopsy of every curated sample against its documented findings. |
 | `cd frontend && npm run build` | Runs the WCAG contrast gate, type-checks, then builds. |
 | `make a11y BASE=... JOBS="..."` | axe-core audit of every view at desktop and phone width. |

@@ -186,6 +186,21 @@ class TestRetryLogic:
                 provider.complete_text("hello", max_retries=2, timeout_s=5.0)
             )
 
+    def test_final_error_says_why_without_the_key(self):
+        """The job error must name the provider's reason (e.g. a 503 overload) and never echo the key."""
+        key = "AIzaSyTESTKEY0123456789abcdefgh"
+        provider = GeminiProvider(api_key=key, model="gemini-2.0-flash")
+        fake_client = MagicMock()
+        fake_client.generate_content.side_effect = RuntimeError(
+            "503 This model is currently experiencing high demand. url=...?key=%s\ntrace" % key)
+        provider._client = fake_client
+        with pytest.raises(AIProviderError) as info:
+            asyncio.new_event_loop().run_until_complete(
+                provider.complete_text("hello", max_retries=1, timeout_s=5.0))
+        message = str(info.value)
+        assert "503 This model is currently experiencing high demand" in message
+        assert key not in message and "trace" not in message
+
     def test_gemini_does_not_return_none_on_success(self):
         """complete_text must return the response string, not None."""
         provider = GeminiProvider(api_key="x", model="gemini-2.0-flash")

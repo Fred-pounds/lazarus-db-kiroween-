@@ -30,6 +30,13 @@ class GeneratedFile(BaseModel):
     rule_ids: list[str]
 
 
+class AppCheck(BaseModel):
+    """Outcome of one sandboxed check of the synthesized application."""
+    name: str
+    ok: bool
+    detail: str
+
+
 class SynthesisResult(BaseModel):
     job_id: str
     completed_at: datetime
@@ -38,3 +45,8 @@ class SynthesisResult(BaseModel):
     generation_model: str
     docker_compose_valid: bool
     baseline_hash: Optional[str] = None
+    # Checks of the application as exported: the repaired copy when repair changed the code.
+    checks: list[AppCheck] = []
+    checks_target: str = "as synthesized"
+    # Kept when the final checks ran on repaired code: the evidence about the code as the model wrote it.
+    checks_as_synthesized: list[AppCheck] = []

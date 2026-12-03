@@ -233,8 +233,10 @@ Milestone completion is gated by an **acceptance test** listed at the top of the
 
 ---
 
-- [ ] **T-40** 🔴 Implement Stage 4: Modern Application Synthesis
-  - _Status: Partial: the contract layer (`app/core/*`, schema, migration script) is generated and verified. The other AI-written files (async models/services/routers/main), the generated tests, Dockerfile, compose file and Alembic migration have never been executed._
+- [x] **T-40** 🔴 Implement Stage 4: Modern Application Synthesis
+  - _Status: Done, with a changed design. The model writes only `app/core/*` (checked against the legacy signatures, contract v1) and `app/routers/main.py`. Everything else is deterministic (`lazarus/engine/appkit.py`): `app/main.py` with a DB-checking `/health`, Alembic migration derived from the translated schema, Dockerfile, compose, pinned requirements, and the generated HTTP contract tests. The earlier AI-written async layer was dropped because a real run showed it was dead or broken: the test file started with a code fence, startup never created the schema, and a route turned 45 into 45.0._
+  - _Evidence: `lazarus/engine/appcheck.py` runs static checks (no interpolated SQL, Argon2id claim matches code, no weak hashing) and sandboxed checks (compile, import, Alembic builds exactly schema.sql twice and reverses, generated tests pass on PostgreSQL). Checks run after synthesis and again on the repaired copy when repair changed the code; the report shows both. `tests/test_appcheck.py` (12) seeds each failure kind; e2e tests cover a correct router, a float-coercing router (PARTIALLY_VERIFIED), and repair rechecks. Real gemini-3.5-flash-lite job 91dd3643 (2026-12-03): the as-written app failed its HTTP tests (POST /orders 500, `inserted_primary_key` on raw SQL); after repair all 5 checks passed. That job is still PARTIALLY_VERIFIED with 105 unexpected divergences (95 are the open DataError-vs-TypeError policy question)._
+  - _Not done: typed per-endpoint Pydantic response schemas (routes deliberately return core values unchanged so the verified types survive); routes are checked for crashes and numeric fidelity, not differentially verified._
   - `ApplicationSynthesizer.synthesize(dna: SoftwareDNA, specs: SpecArtifacts, provider: AIProvider) → SynthesisResult`:
     - Generates typed FastAPI endpoints for each business operation in the DNA.
     - Generates Pydantic v2 request/response schemas.
@@ -364,7 +366,6 @@ Milestone completion is gated by an **acceptance test** listed at the top of the
   - Reqs: LDB-010
 
 - [x] **T-65** 🟡 Implement stateful sequence testing
-  - _Status: Partial: implemented as seeded multi-step sequences with independent invariants, not a Hypothesis RuleBasedStateMachine._
   - _Status: Done as seeded multi-step sequences with per-step database snapshots plus independent invariants (`lazarus/engine/invariants.py`), not a RuleBasedStateMachine._
   - `StatefulOrderTest` (`hypothesis.stateful.RuleBasedStateMachine`) for `inventory-orders`:
     - State machine covers ADD_ITEM → APPLY_DISCOUNT → CREATE_ORDER → DEDUCT_STOCK → COMMIT/ROLLBACK.
@@ -559,8 +560,10 @@ Milestone completion is gated by an **acceptance test** listed at the top of the
     - Asserts the `ResurrectionReport` labels the job as a controlled demonstration.
   - Reqs: LDB-073, LDB-070, LDB-080
 
-- [ ] **T-102** 🟡 PostgreSQL integration test for generated application
-  - _Status: Partial: `app/core` is verified against real PostgreSQL by the engine and the data migration script is tested there. The generated app's own compose stack and tests have not been run._
+- [x] **T-102** 🟡 PostgreSQL integration test for generated application
+  - _Status: Done. Every LIVE job runs the generated app's own tests against PostgreSQL in the sandbox (`runner.run_appcheck`, image `lazarus-modern-runtime:2`): each route is called on a fresh and an accumulated database, any 5xx fails, and a number re-typed relative to the verified core fails. The AST scan for interpolated SQL is part of the static checks._
+  - _Manual run, 2026-12-03, on the repaired Gemini app of job d4e73708: `docker compose up --build` of the generated Dockerfile and compose file; Alembic applied revision 0001; `/health`, product and order routes answered (409 with the legacy message on insufficient stock); `scripts/migrate_sqlite_to_postgres.py legacy.db "$DATABASE_URL"` did a dry run, migrated 4 products, refused a second run, and new ids continued at 5. That run found two bugs, now fixed with regression tests in `tests/test_data_migration.py`: the script rejected the app's own `postgresql+psycopg://` URL, and its error message printed the password._
+  - _Not automated: the compose stack itself (`docker compose up`) is not run by the test suite; the sandbox runs the same app, migration and tests without compose._
   - `tests/test_generated_app.py`:
     - Runs `docker compose up` on the generated `inventory-orders` application.
     - Executes the data migration script against the fixture SQLite database.
