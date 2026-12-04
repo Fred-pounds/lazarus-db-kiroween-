@@ -49,6 +49,6 @@ Stack: FastAPI, Pydantic v2, SQLAlchemy 2, Hypothesis, Docker, PostgreSQL 15, Re
 More legacy stacks (PHP 5, classic ASP), route-level differential verification of the HTTP layer, and an approval workflow for intentional behaviour changes.
 
 ## Try it
-Video: <YOUTUBE_URL> · Code: <GITHUB_URL> (MIT)
+Video: <YOUTUBE_URL> · Code: https://github.com/Fred-pounds/lazarus-db-kiroween- (MIT)
 
 `docker compose up --build`, then open http://localhost:8000: the safe public demo replays the recorded LIVE run and the seeded-defect run. `make up-local` runs everything for real.
