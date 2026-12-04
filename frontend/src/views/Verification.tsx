@@ -6,6 +6,7 @@ import { useAppCtx } from "../components/useAppCtx";
 import { TERMINAL_STAGES, type TestCaseRecord, type VerificationReport, type VerificationView } from "../api/types";
 import { Badge, Card, EmptyState, Loading, Mono, PageHeader, Pre, td, th, Unavailable, type Tone } from "../components/ui";
 import { Histogram, StatBar } from "../components/StatBar";
+import { ImpactCard } from "../components/ImpactCard";
 import { fmtDuration, pretty } from "../lib";
 
 const QUICK_TARGET = 100;
@@ -194,6 +195,8 @@ export function Verification() {
               <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-muted">{v.data.state_reasons.map((s, i) => <li key={i}>{s}</li>)}</ul>
             )}
           </Card>
+
+          <ImpactCard initial={v.data.initial_report} final={v.data.final_report} />
 
           <div role="tablist" aria-label="Verification pass" className="mb-4 flex gap-1 border-b border-border">
             {(["initial", "final"] as const).map((t) => (

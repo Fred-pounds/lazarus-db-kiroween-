@@ -27,7 +27,7 @@ cd lazarus-db
 
 # Configure your AI provider (edit or export)
 export LAZARUS_AI_PROVIDER=gemini        # or "openai"
-export LAZARUS_AI_MODEL=gemini-1.5-pro   # or e.g. "gpt-4o"
+export LAZARUS_AI_MODEL=gemini-3.5-flash-lite   # the default; any JSON-mode model works
 export LAZARUS_AI_API_KEY=your-key-here
 
 # Start everything
@@ -37,13 +37,16 @@ docker compose up --build
 # Health check: curl http://localhost:8000/health
 ```
 
-### Run in demo mode (no AI key required)
+### Run the public demo (no AI key, no Docker socket)
 
 ```bash
-LAZARUS_DEMO_MODE=demo docker compose up --build
+docker compose up --build      # LAZARUS_DEMO_MODE=restricted is the default
 ```
 
-Demo mode uses pre-recorded replays for the three bundled sample applications.
+The restricted demo replays two recorded runs: a real LIVE run of `inventory-orders` with
+gemini-3.5-flash-lite (every stage, including the AI-written application and its verification),
+and the Controlled Demonstration - Seeded Defect (detect, minimize, repair). Nothing is executed.
+Live mode (`make up-local`) runs everything for real.
 
 ### Development (without Docker)
 
@@ -146,7 +149,8 @@ and advances identity sequences. `--dry-run` validates everything and rolls back
 
 | ID | Name | Description |
 |----|------|-------------|
-| `inventory-orders` | Inventory & Orders | Python 2 inventory management with SQL injection vulnerabilities |
+| `inventory-orders` | Inventory & Orders | Python 2 inventory management with SQL injection vulnerabilities (recorded LIVE replay) |
+| `inventory-orders-defective` | Controlled Demonstration - Seeded Defect | Same legacy app against a port with a deliberately planted integer-division defect (recorded replay) |
 | `legacy-auth` | Legacy Authentication | Insecure MD5 password hashing and session management |
 | `order-reporting` | Order Reporting | Legacy SQL reporting with Python 2 integer division issues |
 
@@ -158,14 +162,15 @@ lazarus-db/
 │   ├── lazarus/      # Main package
 │   │   ├── ai/       # AI provider abstraction
 │   │   ├── api/      # FastAPI routers
-│   │   ├── execution/# Isolated execution engine
+│   │   ├── engine/   # Sandboxed differential verification, minimization, repair
 │   │   ├── models/   # Pydantic data contracts
 │   │   ├── pipeline/ # Stage implementations
 │   │   └── store/    # Job persistence
 │   └── tests/        # pytest test suite
 ├── frontend/         # React + TypeScript + Vite UI
 ├── fixtures/         # Bundled legacy sample applications
-├── replays/          # Pre-recorded execution replays
+├── replays/          # Recorded runs replayed by the public demo
+├── .kiro/            # Kiro specs, steering and the Differential Guardian hook
 └── docker-compose.yml
 ```
 
@@ -177,5 +182,38 @@ make test         # Run all tests
 make test-m1      # Run Milestone 1 tests
 make fixtures     # Validate fixture applications
 make demo         # Start in demo/replay mode
-make export-replay # Export latest run as a replay
+make export-replay # Re-record the deterministic replays
 ```
+
+Record a finished job (for example a LIVE run) as a sample's replay:
+
+```bash
+cd backend && JOBS_ROOT=<jobs root> .venv/bin/python -m lazarus.pipeline.replay record --job-id <id> --sample inventory-orders
+```
+
+## Demo video
+
+`demo-video/` rebuilds the submission video from the running app: `demo-video/build.sh [voice_dir]` records each
+scene in headless Chrome, timed to the narration in `demo-video/script.json`, and burns in captions. The recording
+sheet is [`demo-video/VOICEOVER.md`](demo-video/VOICEOVER.md). Lines you have not recorded use text-to-speech
+(`pip install edge-tts`). The video comes out at most 2:58.
+
+## Built with Kiro (Kiroween — Resurrection)
+
+Lazarus DB was built spec-first in Kiro. Everything Kiro used is in [`.kiro/`](.kiro):
+
+- **Specs** — [`requirements.md`](.kiro/specs/requirements.md) (EARS requirements, `LDB-*` IDs),
+  [`design.md`](.kiro/specs/design.md) (contracts, pipeline, sandbox, UI) and
+  [`tasks.md`](.kiro/specs/tasks.md) (11 milestones, each with an acceptance test; every task maps to
+  requirement IDs and records where the build deviated from the design and why).
+- **Steering** — [`product.md`](.kiro/steering/product.md), [`structure.md`](.kiro/steering/structure.md),
+  [`tech.md`](.kiro/steering/tech.md), [`security.md`](.kiro/steering/security.md) and
+  [`verification.md`](.kiro/steering/verification.md) are always included. They hold the rules the agent
+  must never break: every inferred business rule cites source evidence, verification is deterministic
+  (no LLM judges equivalence), the legacy baseline is sealed, and claims stay within the tested scope.
+- **Hooks** — the **Differential Guardian** ([`differential-guardian.json`](.kiro/hooks/differential-guardian.json))
+  runs the fast unit and differential regression suite every time a file under `engine/` is saved, and
+  tells the agent to fix the implementation rather than edit baselines, expected outputs or tests.
+- **Specs as output** — Lazarus closes the loop: Stage 3 writes Kiro-compatible `requirements.md`,
+  `design.md` and `tasks.md` for the resurrected application, exported under its own `.kiro/specs/`, so the
+  next team can keep developing it in Kiro.

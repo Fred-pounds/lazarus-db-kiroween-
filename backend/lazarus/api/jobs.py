@@ -557,7 +557,19 @@ def get_counterexamples(job_id: str):
     from lazarus.pipeline.report import scrub_paths
 
     engine = _stage_artifact(job_id, "ENGINE", "Verification")
-    return json.loads(scrub_paths(json.dumps(engine["divergences"]), job_id))
+    divergences = json.loads(scrub_paths(json.dumps(engine["divergences"]), job_id))
+    for d in divergences:
+        steps = [d.get("legacy_step"), d.get("modern_step")] + list((d.get("legacy_result") or {}).get("steps") or [])
+        for step in steps:
+            if isinstance(step, dict) and "return_value" in step:
+                step["return_value_repr"] = _typed_repr(step["return_value"])
+    return divergences
+
+
+def _typed_repr(value) -> str:
+    """Python repr of a recorded value. JSON parsing in the browser turns 0.0 into 0, which hides exactly
+    the int-vs-float divergences the verifier reports; the repr keeps the type visible."""
+    return repr(value)
 
 
 @router.get("/jobs/{job_id}/repairs")

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>intro</title>
+<!-- The three opening scenes of the demo, as kinetic motion cards. Each element with data-t="<seconds>" appears
+     at that moment of the scene (timed to the narration's words); data-out hides it again. The recorder loads
+     intro.html?c=<scene>, then calls window.start() the instant it begins capturing. -->
+<style>
+  :root { --bg:#06060a; --ink:#ecebf3; --muted:#8d8aa0; --em:#34d399; --vi:#a78bfa; --red:#f43f5e; --amb:#fbbf24; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:100%; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"Inter","Segoe UI","Noto Sans","DejaVu Sans",sans-serif; }
+  .mono { font-family:"JetBrains Mono","DejaVu Sans Mono","Noto Sans Mono",monospace; }
+
+  /* living background: drifting grid, glow blobs, grain, vignette */
+  .grid { position:absolute; inset:-50%; transform:perspective(900px) rotateX(58deg) translateY(0);
+    background-image:linear-gradient(rgba(167,139,250,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,.10) 1px,transparent 1px);
+    background-size:70px 70px; animation:gridmove 6s linear infinite; mask-image:linear-gradient(transparent 30%,#000 70%); top:20%; }
+  @keyframes gridmove { to { background-position:0 70px } }
+  .blob { position:absolute; width:900px; height:900px; border-radius:50%; filter:blur(120px); opacity:.22; pointer-events:none; }
+  .b1 { background:var(--vi); left:-300px; top:-350px; animation:float1 16s ease-in-out infinite alternate; }
+  .b2 { background:var(--em); right:-350px; bottom:-420px; animation:float1 19s ease-in-out infinite alternate-reverse; }
+  body.alarm .b1, body.alarm .b2 { background:var(--red); transition:background 1.2s; }
+  @keyframes float1 { to { transform:translate(180px,120px) scale(1.15) } }
+  .vig { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75)); z-index:50; }
+  .scan { position:absolute; inset:0; pointer-events:none; z-index:51; opacity:.07;
+    background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px); }
+  .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:60; }
+  .flash.go { animation:flash .45s ease-out; } @keyframes flash { 0% { opacity:.55 } 100% { opacity:0 } }
+  .stage { position:absolute; inset:0; display:none; padding-bottom:110px; animation:push 30s linear forwards; }
+  .stage.on { display:block; }
+  @keyframes push { from { transform:scale(1) } to { transform:scale(1.07) } }
+  body.shake .stage.on { animation:push 30s linear forwards, shake .45s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake { 10%,90% { translate:-3px 0 } 20%,80% { translate:6px 2px } 30%,50%,70% { translate:-10px -2px } 40%,60% { translate:10px 1px } }
+
+  /* timeline */
+  [data-t] { opacity:0; visibility:hidden; }
+  [data-t].in { visibility:visible; opacity:1; }
+  .scene { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .rise.in { animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes rise { from { opacity:0; transform:translateY(30px); filter:blur(8px) } to { opacity:1; transform:none; filter:none } }
+  .pop.in { animation:pop .55s cubic-bezier(.3,1.6,.5,1) forwards; }
+  @keyframes pop { from { opacity:0; transform:scale(.4) } to { opacity:1; transform:none } }
+  .slam.in { animation:slam .5s cubic-bezier(.2,.9,.3,1.2) forwards; }
+  @keyframes slam { 0% { opacity:0; transform:scale(3.2) rotate(var(--r,0deg)); filter:blur(10px) } 70% { opacity:1; filter:none } 100% { opacity:1; transform:scale(1) rotate(var(--r,0deg)) } }
+  .fadein.in { animation:fi .8s ease forwards; } @keyframes fi { to { opacity:1 } }
+  .out { animation:fo .5s ease forwards !important; } @keyframes fo { from { opacity:1 } to { opacity:0; transform:scale(.96); filter:blur(6px) } }
+  .glitch.in { animation:fi .1s forwards, glitch 2.4s steps(1) .2s infinite; }
+  @keyframes glitch { 0%,92%,100% { text-shadow:none; transform:none } 93% { text-shadow:-4px 0 var(--red),4px 0 #22d3ee; transform:translateX(3px) } 96% { text-shadow:3px 0 var(--red),-3px 0 #22d3ee; transform:translateX(-4px) skewX(-6deg) } }
+
+  .kicker { font:600 26px/1 "DejaVu Sans Mono",monospace; letter-spacing:6px; text-transform:uppercase; color:var(--amb); }
+  .huge { font-size:190px; font-weight:900; letter-spacing:-6px; line-height:1; }
+  .big { font-size:74px; font-weight:800; letter-spacing:-1.5px; line-height:1.1; text-align:center; }
+  .mid { font-size:44px; font-weight:700; text-align:center; line-height:1.25; }
+  .small { font-size:26px; color:var(--muted); }
+  .grad { background:linear-gradient(90deg,var(--vi),var(--em)); -webkit-background-clip:text; color:transparent; }
+  .ok { color:var(--em) } .bad { color:var(--red) } .amb { color:var(--amb) }
+
+  /* s01 */
+  .stamp { position:absolute; left:50%; top:58%; margin-left:-380px; width:760px; white-space:nowrap; --r:-8deg; border:7px solid var(--red); color:var(--red);
+    border-radius:14px; padding:14px 0; text-align:center; font:900 52px/1 "DejaVu Sans",sans-serif; letter-spacing:3px;
+    background:rgba(244,63,94,.08); box-shadow:0 0 60px rgba(244,63,94,.35); }
+  .ecg { position:absolute; left:0; right:0; top:76%; height:120px; }
+  .ecg path { fill:none; stroke:var(--em); stroke-width:4; stroke-dasharray:2600; stroke-dashoffset:2600; filter:drop-shadow(0 0 8px var(--em)); }
+  .ecg.in path { animation:draw 2.6s linear forwards; } @keyframes draw { to { stroke-dashoffset:0 } }
+  .ecg.in path { stroke:var(--em); }
+  .wall { position:absolute; inset:0; overflow:hidden; opacity:.0; transition:opacity 1s; }
+  .wall.in { opacity:1; }
+  .wall .col { position:absolute; top:0; font:17px/1.7 "DejaVu Sans Mono",monospace; color:rgba(160,160,190,.22); white-space:pre; animation:scrollup 22s linear infinite; }
+  @keyframes scrollup { from { transform:translateY(0) } to { transform:translateY(-50%) } }
+  .biz { display:flex; gap:22px; margin-top:34px; }
+  .chip { border:1px solid #2e2c40; background:rgba(16,15,24,.9); border-radius:999px; padding:14px 28px; font-size:28px; }
+  .chip b { color:var(--em); margin-left:10px; font-family:"DejaVu Sans Mono",monospace; }
+  .rulebox { width:1120px; border:1px solid #2e2c40; border-radius:18px; background:rgba(14,13,21,.95); padding:26px 34px; font:30px/1.7 "DejaVu Sans Mono",monospace; }
+  .rulebox .hl { background:rgba(251,191,36,.14); box-shadow:inset 3px 0 0 var(--amb); padding:0 10px; border-radius:4px; }
+  .tagq { color:var(--amb); font-size:22px; margin-left:16px; }
+  .split { display:flex; gap:40px; align-items:center; }
+  .panel { width:540px; border:1px solid #2e2c40; border-radius:18px; background:rgba(14,13,21,.95); padding:22px 28px; font:24px/1.7 "DejaVu Sans Mono",monospace; position:relative; overflow:hidden; }
+  .panel h4 { font:600 18px/1 "DejaVu Sans",sans-serif; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+  .beam { position:absolute; top:0; bottom:0; width:120px; left:-140px; background:linear-gradient(90deg,transparent,rgba(167,139,250,.55),transparent); }
+  .beam.in { animation:beam 1.4s ease-in-out forwards; } @keyframes beam { to { left:110% } }
+  .bar { width:1100px; height:14px; border-radius:7px; background:#1b1a27; margin-top:30px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--vi),var(--em)); }
+  .bar.in i { animation:fill 2.2s cubic-bezier(.3,.6,.2,1) forwards; } @keyframes fill { to { width:100% } }
+  .checks { display:flex; gap:30px; margin-top:30px; font-size:34px; font-weight:700; }
+  .checks span { border:1px solid rgba(52,211,153,.4); background:rgba(52,211,153,.08); border-radius:12px; padding:12px 24px; color:var(--em); }
+  .flip { font:900 170px/1 "DejaVu Sans Mono",monospace; letter-spacing:-4px; display:flex; align-items:baseline; }
+  .flip .d { display:inline-block; position:relative; }
+
+  /* s02 */
+  .gem { display:flex; align-items:center; gap:30px; font-size:48px; }
+  .gem .logo { width:84px; height:84px; border-radius:16px; background:conic-gradient(from 0deg,#60a5fa,#a78bfa,#f472b6,#60a5fa); display:grid; place-items:center; font-size:34px; }
+  .arrow { color:var(--muted); font-size:44px; }
+  .crash { width:1180px; border:2px solid var(--red); border-radius:18px; background:rgba(40,8,16,.9); padding:24px 34px; box-shadow:0 0 80px rgba(244,63,94,.35); }
+  .crash .call { font:28px "DejaVu Sans Mono",monospace; color:#e5c7cf; }
+  .crash .err { font:800 46px "DejaVu Sans Mono",monospace; color:var(--red); margin-top:10px; }
+  .crash .row { display:flex; justify-content:space-between; align-items:baseline; margin-top:10px; font-size:26px; color:var(--muted); }
+  .count { font:900 56px "DejaVu Sans Mono",monospace; color:var(--red); }
+  .money { display:flex; gap:60px; align-items:center; margin-top:10px; }
+  .mcol { text-align:center; } .mcol .l { font:600 20px/1 "DejaVu Sans",sans-serif; letter-spacing:4px; text-transform:uppercase; color:var(--muted); margin-bottom:14px; }
+  .mcol .v { font:900 120px/1 "DejaVu Sans Mono",monospace; }
+  .neq { font-family:"DejaVu Sans",sans-serif; font-size:110px; color:var(--red); font-weight:900; }
+  .tot { font-size:44px; font-weight:800; margin-top:34px; }
+
+  /* s03 */
+  .cent { font:900 260px/1 "DejaVu Sans Mono",monospace; color:var(--amb); text-shadow:0 0 60px rgba(251,191,36,.45); }
+  .clean { margin-top:30px; font:32px "DejaVu Sans Mono",monospace; border:1px solid #2e2c40; border-radius:14px; padding:16px 30px; background:rgba(14,13,21,.95); }
+  .title { font-size:200px; font-weight:900; letter-spacing:-6px; line-height:1;
+    background:linear-gradient(90deg,var(--vi),var(--em)); -webkit-background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 40px rgba(52,211,153,.45)); }
+  .twin { display:flex; gap:120px; align-items:center; position:relative; margin-top:10px; }
+  .app { width:420px; height:250px; border-radius:20px; border:2px solid; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(14,13,21,.95); }
+  .app b { font-size:38px; } .app span { font-size:22px; color:var(--muted); }
+  .app.o { border-color:rgba(52,211,153,.6); box-shadow:0 0 50px rgba(52,211,153,.18); }
+  .app.n { border-color:rgba(167,139,250,.6); box-shadow:0 0 50px rgba(167,139,250,.18); }
+  .vs { font:900 44px "DejaVu Sans",sans-serif; color:var(--muted); }
+  .dots { position:absolute; left:0; right:0; top:-70px; height:40px; }
+  .dot { position:absolute; top:0; width:16px; height:16px; border-radius:50%; background:var(--amb); box-shadow:0 0 14px var(--amb); }
+  .res { display:flex; gap:16px; margin-top:34px; font:26px "DejaVu Sans Mono",monospace; }
+  .res span { padding:10px 18px; border-radius:10px; border:1px solid #2e2c40; background:rgba(14,13,21,.95); }
+  .res span.x { border-color:var(--red); color:var(--red); box-shadow:0 0 30px rgba(244,63,94,.5); }
+  .res span.v { color:var(--em); }
+</style></head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div>
+
+<!-- ───────────── s01: the problem ───────────── -->
+<section class="stage" id="hook">
+  <div class="wall" data-t="WALL" id="wall"></div>
+  <div class="scene" data-out="BIZ_OUT">
+    <div class="kicker glitch" data-t="0.15">The problem</div>
+    <div class="huge mono rise" data-t="PY2" style="margin-top:26px">Python 2</div>
+  </div>
+  <div class="stamp slam" data-t="DEAD" data-out="BIZ_OUT" data-fx="shake">END OF LIFE · 2020</div>
+  <svg class="ecg" data-t="DEAD" data-out="BIZ_OUT" viewBox="0 0 1920 120" preserveAspectRatio="none"><path d="M0 60 H520 l30 -50 l30 100 l30 -80 l25 30 H1920"/></svg>
+
+  <div class="scene" data-in-group="BIZ" data-out="RULES">
+    <div class="big rise" data-t="BIZ">…but it still runs <span class="grad">real businesses</span></div>
+    <div class="biz">
+      <div class="chip pop" data-t="BIZ+0.4">📦 inventory</div>
+      <div class="chip pop" data-t="BIZ+0.6">🧾 billing</div>
+      <div class="chip pop" data-t="BIZ+0.8">💸 payroll</div>
+      <div class="chip pop" data-t="BIZ+1.0">🚚 orders</div>
+    </div>
+  </div>
+
+  <div class="scene" data-out="AI">
+    <div class="rulebox rise" data-t="RULES">
+      <div style="color:#6f6c85"># pricing.py — last touched 2011</div>
+      <div class="hl">if qty &gt;= 100: price = price * 0.9<span class="tagq">← who decided this?</span></div>
+      <div>total = round(price * qty, 2)</div>
+      <div class="hl">if cust.tier == 3: total -= 5<span class="tagq">← not in any doc</span></div>
+    </div>
+    <div class="mid rise" data-t="RULES+0.6" style="margin-top:30px">Rules <span class="amb">nobody wrote down</span>.</div>
+  </div>
+
+  <div class="scene" data-out="QUIET">
+    <div class="kicker rise" data-t="AI" style="color:var(--vi)">The obvious fix</div>
+    <div class="split" style="margin-top:28px">
+      <div class="panel rise" data-t="AI"><h4>Python 2</h4>print "total", total<br>d = dict.has_key(k)<br>x = 7 / 2</div>
+      <div class="arrow pop" data-t="AI+0.3" style="font-size:60px">✨</div>
+      <div class="panel rise" data-t="AI+0.3"><div class="beam" data-t="AI+0.5"></div><h4 style="color:var(--vi)">AI rewrite · Python 3</h4>print("total", total)<br>d = k in dict<br>x = 7 / 2</div>
+    </div>
+    <div class="bar" data-t="AI+0.4"><i></i></div>
+    <div class="checks">
+      <span class="pop" data-t="PERFECT">✓ compiles</span><span class="pop" data-t="PERFECT+0.25">✓ looks clean</span><span class="pop" data-t="PERFECT+0.5">✓ ships</span>
+    </div>
+  </div>
+
+  <div class="scene">
+    <div class="small rise" data-t="QUIET">round_currency(12.465)</div>
+    <div class="flip" style="margin-top:10px">
+      <span class="fadein" data-t="QUIET">12.4</span><span class="d fadein" data-t="QUIET" id="digit">6</span>
+    </div>
+    <div class="mid rise" data-t="DOES" style="margin-top:30px">Same code. <span class="bad">Different answer.</span><br><span class="small">No error. No warning.</span></div>
+  </div>
+</section>
+
+<!-- ───────────── s02: a real example ───────────── -->
+<section class="stage" id="problem">
+  <div class="scene" data-out="CHECKED">
+    <div class="kicker rise" data-t="0.15">A real example · the app in this video</div>
+    <div class="gem rise" data-t="GEM" style="margin-top:34px">
+      <span class="mono" style="font-size:38px;color:var(--muted)">inventory app · Python 2</span>
+      <span class="arrow">→</span><div class="logo">✦</div><b>Gemini</b><span class="arrow">→</span>
+      <span class="mono" style="font-size:38px">FastAPI + PostgreSQL</span>
+    </div>
+    <div class="bar" data-t="GEM+0.3"><i></i></div>
+    <div class="checks">
+      <span class="pop" data-t="COMPILED">✓ It compiled</span><span class="pop" data-t="GREAT">✓ It looked great</span>
+    </div>
+  </div>
+  <div class="scene" data-out="MONEY">
+    <div class="big rise" data-t="CHECKED">Then we checked what it <span class="bad">actually does</span>.</div>
+    <div class="crash slam" data-t="ADDING" data-fx="shake alarm" style="margin-top:34px">
+      <div class="call">add_product(name="", unit_price=0.0, stock_qty=0)</div>
+      <div class="err">✗ InvalidRequestError</div>
+      <div class="row"><span>original app: saved · id 5</span><span>every add_product call fails: <span class="count" data-count="52" data-t="EVERY">0</span> <span style="font-size:30px">/ 52</span></span></div>
+    </div>
+  </div>
+  <div class="scene">
+    <div class="mid rise" data-t="MONEY">And the <span class="amb">money-rounding rule</span> changed</div>
+    <div class="small mono rise" data-t="MONEY" style="margin-top:20px">round_currency(12.465)</div>
+    <div class="money">
+      <div class="mcol pop" data-t="MONEY+0.3"><div class="l">original</div><div class="v ok">12.46</div></div>
+      <div class="neq pop" data-t="TWELVE">≠</div>
+      <div class="mcol pop" data-t="TWELVE+0.2"><div class="l">AI port</div><div class="v bad">12.47</div></div>
+    </div>
+    <div class="tot rise" data-t="TOTAL"><span class="count" data-count="158" data-t="TOTAL" style="font-size:44px">0</span> of 847 behaviours changed. <span class="small">Real run, shown in this video.</span></div>
+  </div>
+</section>
+
+<!-- ───────────── s03: why it matters + the answer ───────────── -->
+<section class="stage" id="solution">
+  <div class="scene" data-out="LAZ-0.45">
+    <div class="cent pop" data-t="0.15">1¢</div>
+    <div class="mid rise" data-t="SMALL">sounds small…</div>
+    <div class="clean rise" data-t="NOTHING"><span class="ok">0 errors</span> · <span class="ok">0 warnings</span> · <span class="ok">all green</span></div>
+    <div class="mid rise" data-t="RISK" style="margin-top:26px">…and that's <span class="bad">the real risk</span>.</div>
+  </div>
+  <div class="scene" data-out="SIDE">
+    <div class="title slam" data-t="LAZ" data-fx="flash">Lazarus DB</div>
+    <div class="mid rise" data-t="TRUST" style="margin-top:24px">doesn't trust the rewrite. <span class="ok">It checks it.</span></div>
+  </div>
+  <div class="scene">
+    <div class="twin">
+      <div class="dots" id="dots" data-t="SIDE"></div>
+      <div class="app o pop" data-t="SIDE"><b class="ok">Original app</b><span>real Python 2.7</span></div>
+      <div class="vs pop" data-t="SIDE+0.3">⇄</div>
+      <div class="app n pop" data-t="SIDE+0.5"><b style="color:var(--vi)">AI's new app</b><span>Python 3 + Postgres</span></div>
+    </div>
+    <div class="res">
+      <span class="v pop" data-t="DIS-0.6">✓ same</span><span class="v pop" data-t="DIS-0.45">✓ same</span><span class="x pop" data-t="DIS">✗ 12.46 ≠ 12.47</span><span class="v pop" data-t="DIS+0.2">✓ same</span><span class="x pop" data-t="DIS+0.4">✗ crash</span>
+    </div>
+  </div>
+</section>
+
+<div class="vig"></div><div class="scan"></div><div class="flash" id="flash"></div>
+<script>
+  const P = new URLSearchParams(location.search), C = P.get("c") || "hook";
+  // cue times (seconds into the scene) come from the URL as JSON: &cues={"PY2":1.2,...}
+  const CUES = JSON.parse(P.get("cues") || "{}");
+  const at = (s) => { if (!s) return null; const m = s.match(/^([A-Z0-9_]+)?([+-][\d.]+)?$|^([\d.]+)$/);
+    if (m[3]) return +m[3]; return (CUES[m[1]] ?? 0) + (+m[2] || 0); };
+  const legacy = [`def add_product(db, name, price, qty):`, `    cur = db.cursor()`, `    cur.execute("INSERT INTO products ...")`,
+    `    return cur.lastrowid`, `def round_currency(x):`, `    return float("%.2f" % x)`, `if order.total > 500:`, `    disc = 0.05`,
+    `print "shipped", order_id`, `except Exception, e:`, `    log.write(str(e))`, `rows = db.execute(q % name)`, `avg = total / count`,
+    `if has_key(cfg, "tier"):`, `    tier = cfg["tier"]`, `for k, v in items.iteritems():`];
+  function wall() {
+    const w = document.getElementById("wall"); if (!w) return;
+    for (let c = 0; c < 6; c++) { const d = document.createElement("div"); d.className = "col"; d.style.left = (c * 330 + 20) + "px";
+      d.style.animationDuration = (18 + c * 3) + "s"; let s = ""; for (let i = 0; i < 80; i++) s += legacy[(i * 7 + c * 3) % legacy.length] + "\n";
+      d.textContent = s + s; w.appendChild(d); }
+  }
+  function fx(el) {
+    const f = (el.dataset.fx || "").split(" ");
+    if (f.includes("shake")) { document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake"); }
+    if (f.includes("alarm")) document.body.classList.add("alarm");
+    if (f.includes("flash")) { const x = document.getElementById("flash"); x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); }
+  }
+  function count(el) { const to = +el.dataset.count, t0 = performance.now(), ms = 1300;
+    (function step(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0); }
+  function dots() { const d = document.getElementById("dots"); if (!d) return; let i = 0;
+    setInterval(() => { const x = document.createElement("div"); x.className = "dot"; d.appendChild(x);
+      const toLeft = i++ % 2 === 0; x.animate([{ left: "50%", top: "-40px", opacity: 0 }, { opacity: 1, offset: .2 },
+        { left: toLeft ? "18%" : "80%", top: "70px", opacity: 0 }], { duration: 1100, easing: "ease-in" }); setTimeout(() => x.remove(), 1150); }, 160); }
+  window.start = () => {
+    const st = document.getElementById(C); st.classList.add("on"); wall();
+    st.querySelectorAll("[data-t]").forEach((el) => setTimeout(() => {
+      el.classList.add("in"); fx(el); if (el.dataset.count) count(el); if (el.id === "dots") dots();
+      if (el.id === "digit") setTimeout(() => { el.textContent = "7"; el.classList.add("chg"); el.style.color = "var(--red)";
+        el.style.textShadow = "0 0 40px rgba(244,63,94,.7)"; document.body.classList.add("alarm");
+        el.animate([{ transform: "translateY(-40px) scale(1.5)", filter: "blur(6px)" }, { transform: "none", filter: "none" }], { duration: 380, easing: "cubic-bezier(.2,.9,.3,1.3)" }); fx({ dataset: { fx: "shake" } }); }, (at(CUES.FLIP ? "FLIP" : "QUIET+1.2") - at(el.dataset.t)) * 1000);
+    }, at(el.dataset.t) * 1000));
+    st.querySelectorAll("[data-out]").forEach((el) => setTimeout(() => {
+      el.classList.add("out"); el.querySelectorAll("[data-t]").forEach((c) => c.classList.add("out")); }, at(el.dataset.out) * 1000));
+  };
+  if (!P.get("hold")) window.start();
+</script>
+</body></html>

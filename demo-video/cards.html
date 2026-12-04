@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>cards</title>
+<style>
+  :root { --bg:#07070b; --ink:#e8e6f0; --muted:#8d8aa0; --emerald:#34d399; --violet:#a78bfa; --crimson:#f87171; --amber:#fbbf24; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:100%; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family: "Inter","Segoe UI","Noto Sans","DejaVu Sans",sans-serif; }
+  .mono { font-family: "JetBrains Mono","DejaVu Sans Mono","Noto Sans Mono",monospace; }
+  .card { position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; }
+  .card.on { display:flex; }
+  /* fog */
+  .fog { position:absolute; inset:-20%; pointer-events:none; opacity:.55;
+    background: radial-gradient(ellipse 40% 30% at 20% 70%, rgba(167,139,250,.18), transparent 70%),
+                radial-gradient(ellipse 45% 25% at 80% 80%, rgba(52,211,153,.12), transparent 70%),
+                radial-gradient(ellipse 60% 20% at 50% 100%, rgba(200,200,230,.10), transparent 70%);
+    animation: drift 14s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-4%) } to { transform: translateX(4%) } }
+  .fade { opacity:0; animation: fadein 1s ease forwards; }
+  @keyframes fadein { to { opacity:1 } }
+  .gone { animation: fadeout .8s ease forwards; }
+  @keyframes fadeout { to { opacity:0 } }
+
+  /* hook */
+  .term { font-size:34px; color:var(--muted); }
+  .term .cur { display:inline-block; width:18px; height:34px; background:var(--emerald); vertical-align:-6px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0 } }
+  .stone { margin-top:40px; width:420px; height:300px; border-radius:200px 200px 14px 14px; border:2px solid #2c2a3a;
+    background:linear-gradient(#17161f,#0d0c13); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .stone .rip { font-size:56px; letter-spacing:10px; color:#bdb8d1; }
+  .stone .who { font-size:28px; color:var(--muted); }
+  .title { font-size:132px; font-weight:800; letter-spacing:-2px;
+    background: linear-gradient(90deg,var(--violet),var(--emerald)); -webkit-background-clip:text; color:transparent;
+    filter: drop-shadow(0 0 30px rgba(52,211,153,.35)); }
+  .sub { font-size:40px; color:var(--ink); margin-top:18px; }
+  .tag { margin-top:34px; font-size:24px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; }
+  .flick { animation: fadein 1s ease forwards, flicker 3s linear 1s infinite; }
+  @keyframes flicker { 0%,19%,21%,62%,64%,100% { opacity:1 } 20%,63% { opacity:.55 } }
+
+  /* problem */
+  .row { display:flex; gap:48px; }
+  .pane { width:560px; border:1px solid #2a2838; border-radius:16px; background:#0f0e16; padding:30px 36px; }
+  .pane h3 { font-size:28px; color:var(--muted); font-weight:600; margin-bottom:18px; }
+  .pane .ln { font-size:44px; }
+  .ok { color:var(--emerald) } .bad { color:var(--crimson) } .amb { color:var(--amber) }
+  .code { margin-top:56px; font-size:38px; padding:26px 36px; border-radius:14px; background:#0f0e16; border:1px solid #2a2838; }
+  .slash { color:#fff; background:rgba(248,113,113,.35); border-radius:6px; padding:0 6px; box-shadow:0 0 24px rgba(248,113,113,.6); }
+  .verdict { margin-top:44px; font-size:36px; display:flex; gap:44px; }
+
+  /* kiro */
+  .kgrid { display:grid; grid-template-columns: 1fr 1fr; gap:28px; width:1320px; }
+  .kbox { border:1px solid #2a2838; border-radius:16px; background:#0f0e16; padding:28px 34px; }
+  .kbox h2 { font-size:26px; margin-bottom:14px; }
+  .kbox .t { font-size:20px; line-height:1.6; color:#cfcbe0; }
+  .kbox .t b { color:var(--ink); }
+  .ktitle { font-size:60px; font-weight:800; margin-bottom:34px; }
+  .ktitle span { color:var(--violet); }
+  .hook { font-size:19px; line-height:1.55; color:#cfcbe0; }
+  .pass { color:var(--emerald); font-weight:700; }
+
+  /* problem: the real AI port */
+  #problem, #solution { padding-bottom:130px; }
+  .ph, .sh { font-size:48px; font-weight:800; margin-bottom:22px; }
+  .sh span { color:var(--emerald); }
+  .port { border:1px solid #2a2838; border-radius:14px; background:#0f0e16; padding:14px 28px; width:1180px; }
+  .port .who { font-size:20px; color:var(--muted); }
+  .checks { margin-top:8px; font-size:26px; display:flex; gap:36px; }
+  .then { margin-top:22px; font-size:28px; color:var(--ink); width:1180px; }
+  .then i { color:var(--amber); font-style:normal; font-weight:700; }
+  .diff { margin-top:12px; width:1180px; border:1px solid #3a2020; border-radius:12px; background:#130d10; padding:12px 26px; }
+  .diff .call { font-size:24px; color:#cfcbe0; }
+  .cmp { margin-top:6px; display:flex; align-items:baseline; gap:14px; font-size:28px; white-space:nowrap; }
+  .cmp .lbl { font-size:16px; color:var(--muted); text-transform:uppercase; letter-spacing:2px; }
+  .cmp .lbl + .mono { margin-right:28px; }
+  .cmp .note { margin-left:auto; font-size:19px; color:var(--amber); }
+  .foot { margin-top:20px; font-size:30px; }
+  .src { margin-top:6px; font-size:16px; color:var(--muted); }
+  .at { opacity:0; transform:translateY(10px); transition:opacity .6s ease, transform .6s ease; }
+  .at.in { opacity:1; transform:none; }
+  /* solution */
+  .flow { display:flex; align-items:center; gap:14px; }
+  .flow .pair { display:flex; flex-direction:column; gap:12px; }
+  .node { border:1px solid #2a2838; border-radius:14px; background:#0f0e16; padding:16px 20px; display:flex; flex-direction:column; gap:6px; white-space:nowrap; }
+  .node b { font-size:25px; } .node span { font-size:17px; color:var(--muted); }
+  .node.old { border-color:rgba(52,211,153,.5); } .node.new { border-color:rgba(167,139,250,.5); }
+  .arrow { font-size:36px; color:var(--muted); }
+  .risk { font-size:32px; color:var(--muted); text-align:center; line-height:1.4; margin-bottom:26px; }
+  .risk b { color:var(--amber); }
+</style></head>
+<body>
+<div class="fog"></div>
+
+<section class="card" id="hook">
+  <div class="term mono fade" style="animation-delay:.2s">$ python2 inventory.py <span class="cur"></span></div>
+  <div class="stone fade" style="animation-delay:1.2s">
+    <div class="rip">R.I.P.</div>
+    <div class="who mono">Python 2 · 2000–2020</div>
+    <div class="who" style="font-size:22px">rules known only to the code</div>
+  </div>
+</section>
+<section class="card" id="title">
+  <div class="title flick">Lazarus DB</div>
+  <div class="sub fade" style="animation-delay:.8s">Raise dead software. Prove it came back the same.</div>
+  <div class="tag fade" style="animation-delay:1.6s">Kiroween · Resurrection</div>
+</section>
+
+<section class="card" id="problem">
+  <div class="ph fade">We asked an AI to port it.</div>
+  <div class="port fade" style="animation-delay:.5s">
+    <div class="who mono">gemini-3.5-flash-lite &nbsp;→&nbsp; FastAPI + PostgreSQL</div>
+    <div class="checks"><span class="ok">✓ compiles</span><span class="ok">✓ looks right</span><span class="ok">✓ done in minutes</span></div>
+  </div>
+  <div class="then at" data-at="0.43">Then we checked what it actually <i>does</i>:</div>
+  <div class="diff at" data-at="0.55">
+    <div class="call mono">add_product(name="", unit_price=0.0, stock_qty=0)</div>
+    <div class="cmp"><span class="lbl">original</span><span class="mono ok">saved · id 5</span>
+      <span class="lbl">AI port</span><span class="mono bad">InvalidRequestError</span><span class="note">every add_product call: 52 of 52</span></div>
+  </div>
+  <div class="diff at" data-at="0.70">
+    <div class="call mono">round_currency(12.465)</div>
+    <div class="cmp"><span class="lbl">original</span><span class="mono ok">12.46</span>
+      <span class="lbl">AI port</span><span class="mono bad">12.47</span><span class="note">the money-rounding rule changed</span></div>
+  </div>
+  <div class="foot at" data-at="0.87">No error. No warning. <b class="bad">158 of 847</b> behaviours changed.</div>
+  <div class="src at mono" data-at="0.87">real results from the run shown in this video</div>
+</section>
+
+<section class="card" id="solution">
+  <div class="risk fade">The risk isn't code that breaks loudly.<br>It's code that <b>quietly changes the rules</b>.</div>
+  <div class="sh at" data-at="0.36">Don't trust the rewrite. <span>Prove it.</span></div>
+  <div class="flow">
+    <div class="node at" data-at="0.44"><b>Same inputs</b><span>847 generated scenarios</span></div>
+    <div class="arrow at" data-at="0.48">→</div>
+    <div class="pair">
+      <div class="node old at" data-at="0.51"><b>Original app</b><span>real Python 2.7 · sealed</span></div>
+      <div class="node new at" data-at="0.55"><b>AI's new app</b><span>Python 3 + PostgreSQL</span></div>
+    </div>
+    <div class="arrow at" data-at="0.60">→</div>
+    <div class="node at" data-at="0.64"><b>Compare</b><span>results · errors · database</span></div>
+    <div class="arrow at" data-at="0.70">→</div>
+    <div class="node out at" data-at="0.74"><b class="ok">✓ agree</b><b class="bad">✗ counterexample</b><span>→ test → repair</span></div>
+  </div>
+  <div class="foot at" data-at="0.84">No AI judges the result. The original is the source of truth.</div>
+</section>
+
+<section class="card" id="kiro">
+  <div class="ktitle fade">Built spec-first in <span>Kiro</span></div>
+  <div class="kgrid">
+    <div class="kbox fade" style="animation-delay:.6s"><h2>📐 Specs</h2>
+      <div class="t mono"><b>.kiro/specs/requirements.md</b> · EARS, LDB-* IDs<br><b>.kiro/specs/design.md</b> · contracts, sandbox, UI<br><b>.kiro/specs/tasks.md</b> · 11 milestones, each with an acceptance test</div></div>
+    <div class="kbox fade" style="animation-delay:4.2s"><h2>🧭 Steering (always on)</h2>
+      <div class="t">Every rule cites source evidence · no LLM judges equivalence · the legacy baseline is sealed · claims stay inside the tested scope
+      <div class="mono" style="margin-top:8px;color:var(--muted)">product · structure · tech · security · verification</div></div></div>
+    <div class="kbox fade" style="grid-column: span 2; animation-delay:7.2s"><h2>🪝 Hook: Differential Guardian</h2>
+      <div class="hook mono">on save <b>backend/lazarus/engine/**/*.py</b> → pytest unit + differential regression suite<br>
+      "Fix the implementation. Do not edit the legacy baseline, expected outputs, regression cases or existing tests."<br>
+      <span class="pass">DIFFERENTIAL_GUARDIAN: PASS</span> · 375 passed</div></div>
+  </div>
+</section>
+
+<section class="card" id="outro">
+  <div class="title flick" style="font-size:120px">Lazarus DB</div>
+  <div class="sub fade" style="animation-delay:.6s">Bring it back. Prove it's alive.</div>
+  <div class="tag fade mono" style="animation-delay:1.4s;text-transform:none;letter-spacing:1px">Python 2 + SQLite → FastAPI + PostgreSQL, verified</div>
+</section>
+
+<script>
+  const c = new URLSearchParams(location.search).get("c") || "hook";
+  document.getElementById(c).classList.add("on");
+  // timed reveals: ?d=<scene seconds>, elements with data-at=<fraction of the scene>
+  const D = (+new URLSearchParams(location.search).get("d") || 12) * 1000;
+  document.querySelectorAll("#" + c + " .at").forEach((el) => setTimeout(() => el.classList.add("in"), D * +el.dataset.at));
+  // hook: tombstone, then the title
+  if (c === "hook") setTimeout(() => {
+    document.getElementById("hook").classList.add("gone");
+    setTimeout(() => { document.getElementById("hook").classList.remove("on"); document.getElementById("title").classList.add("on"); }, 800);
+  }, (+new URLSearchParams(location.search).get("t") || 6000));
+</script>
+</body></html>

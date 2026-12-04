@@ -79,3 +79,10 @@ replays/*.json
 !replays/.gitkeep
 runs/
 .hypothesis/
+
+# Demo video renders (upload to YouTube; keep out of git)
+/lazarus-db-demo.*
+# video build output
+/demo-video/build/
+/demo-video/voice/
+/demo-video/voice-v1/

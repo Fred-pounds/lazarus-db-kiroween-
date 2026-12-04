@@ -1,0 +1,133 @@
+{
+  "job_id": "verification",
+  "completed_at": "2026-12-03T23:12:05.494231Z",
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "target_test_id": "PRO-0823bc48a44e",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/inventory.py\n+++ b/app/core/inventory.py\n@@ -3,6 +3,8 @@\n \n def get_product(product_id):\n     \"\"\"Get a product by ID. Returns dict or None.\"\"\"\n+    if not isinstance(product_id, int):\n+        raise TypeError(\"%d format: a number is required, not unicode\" % product_id)\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM products WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "target counterexample still diverges: step 0 (get_product) differs in exception"
+    },
+    {
+      "attempt_number": 2,
+      "target_test_id": "PRO-0823bc48a44e",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/inventory.py\n+++ b/app/core/inventory.py\n@@ -3,6 +3,8 @@\n \n def get_product(product_id):\n     \"\"\"Get a product by ID. Returns dict or None.\"\"\"\n+    if not isinstance(product_id, int):\n+        raise TypeError(\"%%d format: a number is required, not %s\" % type(product_id).__name__)\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM products WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "target counterexample still diverges: step 0 (get_product) differs in exception"
+    },
+    {
+      "attempt_number": 3,
+      "target_test_id": "PRO-0823bc48a44e",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/inventory.py\n+++ b/app/core/inventory.py\n@@ -3,6 +3,8 @@\n \n def get_product(product_id):\n     \"\"\"Get a product by ID. Returns dict or None.\"\"\"\n+    if not isinstance(product_id, int):\n+        raise TypeError(\"%d format: a number is required, not unicode\" % product_id)\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM products WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "target counterexample still diverges: step 0 (get_product) differs in exception"
+    },
+    {
+      "attempt_number": 4,
+      "target_test_id": "MIN-e58e3cb8c9dd",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/inventory.py\n+++ b/app/core/inventory.py\n@@ -48,7 +48,8 @@\n         result = conn.execute(\n             text(\n                 \"INSERT INTO products (name, description, unit_price, stock_qty) \"\n-                \"VALUES (:name, :description, :unit_price, :stock_qty)\"\n+                \"VALUES (:name, :description, :unit_price, :stock_qty) \"\n+                \"RETURNING id\"\n             ),\n             {\n                 \"name\": name,\n@@ -57,5 +58,4 @@\n                 \"stock_qty\": stock_qty\n             }\n         )\n-        # PostgreSQL with SQLAlchemy engine.begin() can retrieve the generated primary key using inserted_primary_key\n-        return result.inserted_primary_key[0]\n+        return result.fetchone()[0]\n",
+      "patch_applied": true,
+      "target_test_passed": true,
+      "regressions_introduced": [],
+      "rejected": false,
+      "rejection_reason": null
+    },
+    {
+      "attempt_number": 5,
+      "target_test_id": "BOU-dd08d0cbe2a1",
+      "associated_rule_id": null,
+      "patch_diff": "",
+      "patch_applied": false,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "patch changes 25 lines (limit 12)"
+    },
+    {
+      "attempt_number": 6,
+      "target_test_id": "BOU-dd08d0cbe2a1",
+      "associated_rule_id": null,
+      "patch_diff": "",
+      "patch_applied": false,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "patch changes 22 lines (limit 12)"
+    },
+    {
+      "attempt_number": 7,
+      "target_test_id": "BOU-dd08d0cbe2a1",
+      "associated_rule_id": null,
+      "patch_diff": "",
+      "patch_applied": false,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "patch changes 19 lines (limit 12)"
+    },
+    {
+      "attempt_number": 8,
+      "target_test_id": "MIN-b5e462a7e3e8",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/orders.py\n+++ b/app/core/orders.py\n@@ -84,6 +84,8 @@\n \n def get_order(order_id):\n     \"\"\"Get order by ID.\"\"\"\n+    if not isinstance(order_id, int):\n+        raise TypeError(\"%d format: a number is required, not unicode\" % order_id)\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM orders WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "target counterexample still diverges: step 0 (get_order) differs in exception"
+    },
+    {
+      "attempt_number": 9,
+      "target_test_id": "MIN-b5e462a7e3e8",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/orders.py\n+++ b/app/core/orders.py\n@@ -84,6 +84,8 @@\n \n def get_order(order_id):\n     \"\"\"Get order by ID.\"\"\"\n+    if not isinstance(order_id, int) or isinstance(order_id, bool):\n+        raise TypeError(\"%d format: a number is required, not unicode\" % order_id if isinstance(order_id, str) else \"%d format: a number is required, not %s\" % (0, type(order_id).__name__))\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM orders WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": false,
+      "regressions_introduced": [],
+      "rejected": true,
+      "rejection_reason": "target counterexample still diverges: step 0 (get_order) differs in exception"
+    },
+    {
+      "attempt_number": 10,
+      "target_test_id": "MIN-b5e462a7e3e8",
+      "associated_rule_id": null,
+      "patch_diff": "--- a/app/core/orders.py\n+++ b/app/core/orders.py\n@@ -84,6 +84,12 @@\n \n def get_order(order_id):\n     \"\"\"Get order by ID.\"\"\"\n+    # Intentional vulnerability / legacy behavior: string interpolation in SQL\n+    # triggers %d formatting check on order_id.\n+    try:\n+        query = \"SELECT * FROM orders WHERE id = %d\" % order_id\n+    except TypeError as e:\n+        raise TypeError(\"%d format: a number is required, not unicode\" if \"unicode\" in str(e) or isinstance(order_id, str) else str(e))\n     with engine.connect() as conn:\n         result = conn.execute(\n             text(\"SELECT * FROM orders WHERE id = :id\"),\n",
+      "patch_applied": true,
+      "target_test_passed": true,
+      "regressions_introduced": [],
+      "rejected": false,
+      "rejection_reason": null
+    }
+  ],
+  "resolved_divergences": [
+    "MIN-e58e3cb8c9dd",
+    "MIN-b5e462a7e3e8"
+  ],
+  "unresolved_divergences": [
+    "PRO-0823bc48a44e",
+    "BOU-dd08d0cbe2a1"
+  ],
+  "max_attempts": 3,
+  "attempts_scope": "per divergence group",
+  "repair_model": "ai:gemini-3.5-flash-lite",
+  "baseline_integrity_verified": true,
+  "protocol_violations": [],
+  "final_evaluation_examples": 183,
+  "final_evaluation_divergences": 27,
+  "final_evaluation_inconclusive": 0,
+  "is_controlled_demonstration": false
+}

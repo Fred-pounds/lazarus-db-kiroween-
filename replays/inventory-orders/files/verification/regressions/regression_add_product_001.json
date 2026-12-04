@@ -1,0 +1,208 @@
+{
+  "associated_rule_id": null,
+  "case": {
+    "case_id": "MIN-e58e3cb8c9dd",
+    "category": "counterexample",
+    "description": "minimized from MIN-2d14d2dff362",
+    "steps": [
+      {
+        "args": {
+          "name": "",
+          "stock_qty": 0,
+          "unit_price": 0.0
+        },
+        "op": "add_product"
+      }
+    ]
+  },
+  "discovered_at": "2026-12-03T23:06:39.502771+00:00",
+  "legacy_result": {
+    "case_id": "MIN-e58e3cb8c9dd",
+    "duration_ms": 0.476,
+    "initial_db_state": {
+      "order_items": [],
+      "orders": [],
+      "products": [
+        {
+          "description": "Standard widget",
+          "id": 1,
+          "name": "Widget A",
+          "stock_qty": 100,
+          "unit_price": 9.99
+        },
+        {
+          "description": "Premium widget",
+          "id": 2,
+          "name": "Widget B",
+          "stock_qty": 50,
+          "unit_price": 24.99
+        },
+        {
+          "description": "Electronic gadget",
+          "id": 3,
+          "name": "Gadget X",
+          "stock_qty": 20,
+          "unit_price": 149.99
+        },
+        {
+          "description": "Sold in bulk",
+          "id": 4,
+          "name": "Bulk Item",
+          "stock_qty": 1000,
+          "unit_price": 1.99
+        }
+      ]
+    },
+    "steps": [
+      {
+        "db_state": {
+          "order_items": [],
+          "orders": [],
+          "products": [
+            {
+              "description": "Standard widget",
+              "id": 1,
+              "name": "Widget A",
+              "stock_qty": 100,
+              "unit_price": 9.99
+            },
+            {
+              "description": "Premium widget",
+              "id": 2,
+              "name": "Widget B",
+              "stock_qty": 50,
+              "unit_price": 24.99
+            },
+            {
+              "description": "Electronic gadget",
+              "id": 3,
+              "name": "Gadget X",
+              "stock_qty": 20,
+              "unit_price": 149.99
+            },
+            {
+              "description": "Sold in bulk",
+              "id": 4,
+              "name": "Bulk Item",
+              "stock_qty": 1000,
+              "unit_price": 1.99
+            },
+            {
+              "description": "",
+              "id": 5,
+              "name": "",
+              "stock_qty": 0,
+              "unit_price": 0.0
+            }
+          ]
+        },
+        "exception_message": null,
+        "exception_type": null,
+        "return_value": 5,
+        "timed_out": false
+      }
+    ],
+    "unavailable_reason": null
+  },
+  "modern_result_at_discovery": {
+    "case_id": "MIN-e58e3cb8c9dd",
+    "duration_ms": 48.094,
+    "initial_db_state": {
+      "order_items": [],
+      "orders": [],
+      "products": [
+        {
+          "description": "Standard widget",
+          "id": 1,
+          "name": "Widget A",
+          "stock_qty": 100,
+          "unit_price": 9.99
+        },
+        {
+          "description": "Premium widget",
+          "id": 2,
+          "name": "Widget B",
+          "stock_qty": 50,
+          "unit_price": 24.99
+        },
+        {
+          "description": "Electronic gadget",
+          "id": 3,
+          "name": "Gadget X",
+          "stock_qty": 20,
+          "unit_price": 149.99
+        },
+        {
+          "description": "Sold in bulk",
+          "id": 4,
+          "name": "Bulk Item",
+          "stock_qty": 1000,
+          "unit_price": 1.99
+        }
+      ]
+    },
+    "steps": [
+      {
+        "db_state": {
+          "order_items": [],
+          "orders": [],
+          "products": [
+            {
+              "description": "Standard widget",
+              "id": 1,
+              "name": "Widget A",
+              "stock_qty": 100,
+              "unit_price": 9.99
+            },
+            {
+              "description": "Premium widget",
+              "id": 2,
+              "name": "Widget B",
+              "stock_qty": 50,
+              "unit_price": 24.99
+            },
+            {
+              "description": "Electronic gadget",
+              "id": 3,
+              "name": "Gadget X",
+              "stock_qty": 20,
+              "unit_price": 149.99
+            },
+            {
+              "description": "Sold in bulk",
+              "id": 4,
+              "name": "Bulk Item",
+              "stock_qty": 1000,
+              "unit_price": 1.99
+            }
+          ]
+        },
+        "exception_message": "Statement is not an insert() expression construct.",
+        "exception_type": "InvalidRequestError",
+        "return_value": null,
+        "timed_out": false
+      }
+    ],
+    "unavailable_reason": null
+  },
+  "note": "Preserved counterexample. Never delete or edit; expected behaviour is the legacy_result.",
+  "operation": "add_product",
+  "verdict": {
+    "approved_change_ids": [],
+    "case_id": "MIN-e58e3cb8c9dd",
+    "classification": "UNEXPECTED_DIVERGENCE",
+    "diffs": [
+      {
+        "approved_change_id": null,
+        "fields": [
+          "return_value",
+          "exception",
+          "db_state"
+        ],
+        "op": "add_product",
+        "step_index": 0
+      }
+    ],
+    "reason": "step 0 (add_product) differs in return_value, exception, db_state"
+  }
+}

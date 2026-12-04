@@ -1,0 +1,197 @@
+{
+  "associated_rule_id": null,
+  "case": {
+    "case_id": "PRO-0823bc48a44e",
+    "category": "counterexample",
+    "description": "hypothesis:get_product seed=20251034",
+    "steps": [
+      {
+        "args": {
+          "product_id": ""
+        },
+        "op": "get_product"
+      }
+    ]
+  },
+  "discovered_at": "2026-12-03T23:06:52.947232+00:00",
+  "legacy_result": {
+    "case_id": "PRO-0823bc48a44e",
+    "duration_ms": 0.323,
+    "initial_db_state": {
+      "order_items": [],
+      "orders": [],
+      "products": [
+        {
+          "description": "Standard widget",
+          "id": 1,
+          "name": "Widget A",
+          "stock_qty": 100,
+          "unit_price": 9.99
+        },
+        {
+          "description": "Premium widget",
+          "id": 2,
+          "name": "Widget B",
+          "stock_qty": 50,
+          "unit_price": 24.99
+        },
+        {
+          "description": "Electronic gadget",
+          "id": 3,
+          "name": "Gadget X",
+          "stock_qty": 20,
+          "unit_price": 149.99
+        },
+        {
+          "description": "Sold in bulk",
+          "id": 4,
+          "name": "Bulk Item",
+          "stock_qty": 1000,
+          "unit_price": 1.99
+        }
+      ]
+    },
+    "steps": [
+      {
+        "db_state": {
+          "order_items": [],
+          "orders": [],
+          "products": [
+            {
+              "description": "Standard widget",
+              "id": 1,
+              "name": "Widget A",
+              "stock_qty": 100,
+              "unit_price": 9.99
+            },
+            {
+              "description": "Premium widget",
+              "id": 2,
+              "name": "Widget B",
+              "stock_qty": 50,
+              "unit_price": 24.99
+            },
+            {
+              "description": "Electronic gadget",
+              "id": 3,
+              "name": "Gadget X",
+              "stock_qty": 20,
+              "unit_price": 149.99
+            },
+            {
+              "description": "Sold in bulk",
+              "id": 4,
+              "name": "Bulk Item",
+              "stock_qty": 1000,
+              "unit_price": 1.99
+            }
+          ]
+        },
+        "exception_message": "%d format: a number is required, not unicode",
+        "exception_type": "TypeError",
+        "return_value": null,
+        "timed_out": false
+      }
+    ],
+    "unavailable_reason": null
+  },
+  "modern_result_at_discovery": {
+    "case_id": "PRO-0823bc48a44e",
+    "duration_ms": 60.188,
+    "initial_db_state": {
+      "order_items": [],
+      "orders": [],
+      "products": [
+        {
+          "description": "Standard widget",
+          "id": 1,
+          "name": "Widget A",
+          "stock_qty": 100,
+          "unit_price": 9.99
+        },
+        {
+          "description": "Premium widget",
+          "id": 2,
+          "name": "Widget B",
+          "stock_qty": 50,
+          "unit_price": 24.99
+        },
+        {
+          "description": "Electronic gadget",
+          "id": 3,
+          "name": "Gadget X",
+          "stock_qty": 20,
+          "unit_price": 149.99
+        },
+        {
+          "description": "Sold in bulk",
+          "id": 4,
+          "name": "Bulk Item",
+          "stock_qty": 1000,
+          "unit_price": 1.99
+        }
+      ]
+    },
+    "steps": [
+      {
+        "db_state": {
+          "order_items": [],
+          "orders": [],
+          "products": [
+            {
+              "description": "Standard widget",
+              "id": 1,
+              "name": "Widget A",
+              "stock_qty": 100,
+              "unit_price": 9.99
+            },
+            {
+              "description": "Premium widget",
+              "id": 2,
+              "name": "Widget B",
+              "stock_qty": 50,
+              "unit_price": 24.99
+            },
+            {
+              "description": "Electronic gadget",
+              "id": 3,
+              "name": "Gadget X",
+              "stock_qty": 20,
+              "unit_price": 149.99
+            },
+            {
+              "description": "Sold in bulk",
+              "id": 4,
+              "name": "Bulk Item",
+              "stock_qty": 1000,
+              "unit_price": 1.99
+            }
+          ]
+        },
+        "exception_message": "(psycopg.errors.InvalidTextRepresentation) invalid input syntax for type integer: \"\"\nCONTEXT:  unnamed portal parameter $1 = ''\n[SQL: SELECT * FROM products WHERE id = %(id)s]\n[parameters: {'id': ''}]\n(Background on this error at: https://sqlalche.me/e/20/9h9h)",
+        "exception_type": "DataError",
+        "return_value": null,
+        "timed_out": false
+      }
+    ],
+    "unavailable_reason": null
+  },
+  "note": "Preserved counterexample. Never delete or edit; expected behaviour is the legacy_result.",
+  "operation": "get_product",
+  "verdict": {
+    "approved_change_ids": [],
+    "case_id": "PRO-0823bc48a44e",
+    "classification": "UNEXPECTED_DIVERGENCE",
+    "diffs": [
+      {
+        "approved_change_id": null,
+        "fields": [
+          "exception"
+        ],
+        "op": "get_product",
+        "step_index": 0
+      }
+    ],
+    "reason": "step 0 (get_product) differs in exception"
+  }
+}

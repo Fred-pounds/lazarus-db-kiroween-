@@ -6,7 +6,10 @@ import { pretty } from "../lib";
 
 const FIELDS: (keyof StepResult)[] = ["return_value", "exception_type", "exception_message", "timed_out", "db_state"];
 
+class PyLiteral { constructor(readonly text: string) {} }
+
 function toPy(v: unknown, indent = 0): string {
+  if (v instanceof PyLiteral) return v.text;
   const pad = "    ".repeat(indent + 1);
   const end = "    ".repeat(indent);
   if (v === null || v === undefined) return "None";
@@ -21,7 +24,7 @@ function toPy(v: unknown, indent = 0): string {
 export function pytestSnippet(d: DivergenceRecord): string {
   const steps = d.minimized_case.steps.map((s) => ({ op: s.op, args: s.args }));
   const expected = d.legacy_result.steps.map((s) => ({
-    return_value: s.return_value ?? null,
+    return_value: s.return_value_repr !== undefined ? new PyLiteral(s.return_value_repr) : s.return_value ?? null,
     exception_type: s.exception_type ?? null,
     exception_message: s.exception_message ?? null,
   }));
@@ -53,11 +56,13 @@ function Side({ title, step, other }: { title: string; step: StepResult; other: 
       <p className="mb-1 text-xs font-medium text-muted">{title}</p>
       <div className="space-y-1">
         {FIELDS.map((f) => {
-          const differs = JSON.stringify(step[f] ?? null) !== JSON.stringify(other[f] ?? null);
+          const typed = f === "return_value" && step.return_value_repr !== undefined && other.return_value_repr !== undefined;
+          const differs = typed ? step.return_value_repr !== other.return_value_repr
+            : JSON.stringify(step[f] ?? null) !== JSON.stringify(other[f] ?? null);
           return (
             <div key={f} className={`rounded border p-1.5 ${differs ? "border-crimson/60 bg-crimson/10" : "border-border"}`}>
               <p className={`font-mono text-[11px] ${differs ? "text-crimson-text" : "text-muted"}`}>{f}{differs ? "  (differs)" : ""}</p>
-              <pre tabIndex={0} className="overflow-x-auto font-mono text-xs">{pretty(step[f] ?? null)}</pre>
+              <pre tabIndex={0} className="overflow-x-auto font-mono text-xs">{typed ? step.return_value_repr : pretty(step[f] ?? null)}</pre>
             </div>
           );
         })}

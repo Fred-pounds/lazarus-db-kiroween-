@@ -257,6 +257,8 @@ export interface Step { op: string; args: Record<string, unknown> }
 export interface Case { case_id: string; category: string; description?: string; steps: Step[] }
 export interface StepResult {
   return_value?: unknown;
+  /** Python repr of return_value from the API: keeps 0 and 0.0 apart, which JSON parsing does not. */
+  return_value_repr?: string;
   exception_type?: string | null;
   exception_message?: string | null;
   timed_out?: boolean;

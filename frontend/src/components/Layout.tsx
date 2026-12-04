@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatch, Link } from "react-router-dom";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useApi } from "../hooks/useApi";
+import { TERMINAL_STAGES } from "../api/types";
 import type { AppConfig, Job } from "../api/types";
 import { Badge } from "./ui";
 import { ModeBadge } from "./ModeBadge";
@@ -45,6 +46,20 @@ export function Layout() {
   const cfg = useApi<AppConfig>("/config");
   const jobApi = useApi<Job>(jobId ? `/jobs/${encodeURIComponent(jobId)}` : null);
   const job = jobApi.data;
+  const running = !!job && !TERMINAL_STAGES.includes(job.stage);
+  const refetchJob = jobApi.refetch;
+
+  // While a job runs, keep its header current on every view, not only on the Pipeline view.
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(refetchJob, 2000);
+    return () => window.clearInterval(t);
+  }, [running, refetchJob]);
+
+  // Views other than the Pipeline fetch their data once; remount them when the stage changes so a
+  // view opened mid-run shows the new artifacts instead of a stale "not available".
+  const onPipeline = location.pathname.endsWith("/pipeline");
+  const viewKey = onPipeline ? location.pathname : `${location.pathname}@${job?.stage ?? ""}`;
 
   const ctx: AppCtx = {
     config: cfg.data,
@@ -135,7 +150,7 @@ export function Layout() {
         )}
 
         <main tabIndex={0} aria-label="Main content" className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-          <ErrorBoundary resetKey={location.pathname}><Outlet context={ctx} /></ErrorBoundary>
+          <ErrorBoundary resetKey={location.pathname}><Outlet key={viewKey} context={ctx} /></ErrorBoundary>
         </main>
       </div>
     </div>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>kiro</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:100%; height:100%; background:#07070b; color:#e8e6f0; overflow:hidden;
+    font-family:"Inter","Segoe UI","Noto Sans","DejaVu Sans",sans-serif; }
+  .mono { font-family:"JetBrains Mono","DejaVu Sans Mono","Noto Sans Mono",monospace; }
+  .head { height:92px; display:flex; align-items:center; gap:18px; padding:0 40px; }
+  .head h1 { font-size:40px; font-weight:800; }
+  .head h1 span { color:#a78bfa; }
+  .head .sub { color:#8d8aa0; font-size:20px; margin-left:auto; }
+  .win { position:absolute; top:92px; left:40px; right:40px; bottom:40px; border:1px solid #2a2838; border-radius:14px;
+    background:#0d0c13; display:grid; grid-template-columns:300px 1fr; grid-template-rows:1fr 190px; overflow:hidden; }
+  .tree { grid-row:1 / span 2; border-right:1px solid #2a2838; padding:18px 14px; font-size:17px; color:#b8b4cc; }
+  .tree .d { color:#8d8aa0; margin-top:10px; } .tree .f { padding:5px 10px 5px 26px; border-radius:6px; }
+  .tree .f.on { background:#1d1b2a; color:#fff; box-shadow: inset 3px 0 0 #a78bfa; }
+  .tree .root { font-weight:700; color:#e8e6f0; }
+  .ed { position:relative; overflow:hidden; }
+  .tab { height:44px; border-bottom:1px solid #2a2838; display:flex; align-items:center; padding:0 18px; font-size:16px; color:#cfcbe0; gap:10px; }
+  .tab b { color:#a78bfa; font-weight:600; }
+  .pane { position:absolute; top:44px; left:0; right:0; bottom:0; padding:14px 0; opacity:0; transition:opacity .5s; }
+  .pane.on { opacity:1; }
+  .ln { display:flex; font-size:17px; line-height:1.62; white-space:pre; transition:background .6s; }
+  .ln .no { width:64px; text-align:right; padding-right:18px; color:#4b4860; flex:none; }
+  .ln .tx { color:#cfcbe0; }
+  .ln.hot.lit { background:rgba(251,191,36,.13); box-shadow: inset 3px 0 0 #fbbf24; }
+  .ln.hot.lit .tx { color:#fff; }
+  .term { border-top:1px solid #2a2838; background:#09080e; padding:16px 22px; font-size:18px; line-height:1.7; color:#cfcbe0; }
+  .term .p { color:#34d399; } .term .ok { color:#34d399; font-weight:700; } .term .dim { color:#8d8aa0; }
+  .label { position:absolute; right:22px; top:58px; font-size:15px; padding:6px 12px; border-radius:999px;
+    background:rgba(167,139,250,.15); color:#c4b5fd; border:1px solid rgba(167,139,250,.35); }
+</style></head>
+<body>
+<div class="head"><h1>Built spec-first in <span>Kiro</span></h1><div class="sub mono">the project's real .kiro folder</div></div>
+<div class="win">
+  <div class="tree mono">
+    <div class="root">lazarus-db/.kiro</div>
+    <div class="d">▾ specs</div>
+    <div class="f">requirements.md</div><div class="f">design.md</div><div class="f" id="t-tasks">tasks.md</div>
+    <div class="d">▾ steering</div>
+    <div class="f">product.md</div><div class="f">security.md</div><div class="f">structure.md</div><div class="f">tech.md</div>
+    <div class="f" id="t-steer">verification.md</div>
+    <div class="d">▾ hooks</div>
+    <div class="f" id="t-hook">differential-guardian.json</div><div class="f">differential-guardian.sh</div>
+  </div>
+  <div class="ed">
+    <div class="tab mono" id="tab"></div>
+    <div class="pane mono" id="p-tasks">{{TASKS}}<div class="label">spec · 11 milestones, each gated by an acceptance test</div></div>
+    <div class="pane mono" id="p-steer">{{STEER}}<div class="label">steering · inclusion: always</div></div>
+    <div class="pane mono" id="p-hook">{{HOOK}}<div class="label">agent hook · runs on every save under engine/</div></div>
+  </div>
+  <div class="term mono" id="term"><span class="dim">terminal</span></div>
+</div>
+<script>
+  const T = (+new URLSearchParams(location.search).get("d") || 15) * 1000;
+  const out = {{HOOKOUT}};
+  const tabs = { tasks: ".kiro/specs/<b>tasks.md</b>", steer: ".kiro/steering/<b>verification.md</b>", hook: ".kiro/hooks/<b>differential-guardian.json</b>" };
+  function show(k) {
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("on"));
+    document.querySelectorAll(".tree .f").forEach(p => p.classList.remove("on"));
+    document.getElementById("p-" + k).classList.add("on");
+    document.getElementById("t-" + k).classList.add("on");
+    document.getElementById("tab").innerHTML = tabs[k];
+    setTimeout(() => document.querySelectorAll("#p-" + k + " .hot").forEach(l => l.classList.add("lit")), 700);
+  }
+  // cue times in seconds come from the recorder (timed to the narration); fractions of the scene otherwise
+  const Q = JSON.parse(new URLSearchParams(location.search).get("cues") || "{}");
+  const cue = (k, f) => (Q[k] != null ? Q[k] * 1000 : T * f);
+  window.start = () => {
+  show("tasks");
+  setTimeout(() => show("steer"), cue("STEER", 0.27));
+  setTimeout(() => show("hook"), cue("HOOK", 0.58));
+  setTimeout(() => {
+    const term = document.getElementById("term");
+    term.innerHTML = '<div><span class="p">$</span> bash .kiro/hooks/differential-guardian.sh <span class="dim">  # what the hook runs on every save</span></div>';
+    out.forEach((l, i) => setTimeout(() => {
+      const d = document.createElement("div");
+      d.className = l.includes("PASS") ? "ok" : "dim"; d.textContent = l; term.appendChild(d);
+    }, 900 + i * 900));
+  }, cue("TERM", 0.70));
+  };
+  if (!new URLSearchParams(location.search).get("hold")) window.start();
+</script>
+</body></html>

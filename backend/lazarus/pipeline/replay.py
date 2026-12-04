@@ -6,6 +6,7 @@ recorded events (each marked "[replay]") with the recorded gaps capped at
 one second. Nothing is executed and no AI provider is called.
 
     python -m lazarus.pipeline.replay export   # run deterministic jobs and record them
+    python -m lazarus.pipeline.replay record --job-id <id> --sample <sample>   # record a finished job
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from lazarus.models.api import PipelineEvent
 from lazarus.models.common import EventType, PipelineStage
 
 RECORDINGS_DIR = Path(__file__).resolve().parents[3] / "replays"
-RECORDED_FILES = ("verification",)          # sub-directories of the job dir worth keeping
+RECORDED_FILES = ("verification", "generated")   # sub-directories of the job dir worth keeping
 SKIP_PARTS = ("__pycache__", "repair")      # repair/ holds transient candidate copies
 MAX_GAP_S = 1.0
 TERMINAL = {"VERIFIED", "PARTIALLY_VERIFIED", "FAILED"}
@@ -189,8 +190,30 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     e = sub.add_parser("export", help="run deterministic jobs for approved samples and record them")
     e.add_argument("--samples", nargs="+", default=["inventory-orders", "inventory-orders-defective"])
+    r = sub.add_parser("record", help="record an already finished job (for example a LIVE run) as a sample's replay")
+    r.add_argument("--job-id", required=True)
+    r.add_argument("--sample", required=True)
     args = parser.parse_args(argv)
+    if args.command == "record":
+        return record_existing(args.job_id, args.sample)
     return export(args.samples)
+
+
+def record_existing(job_id: str, sample: str) -> int:
+    from lazarus.pipeline.executor import SessionJobStore
+
+    store = SessionJobStore()
+    job = store.get_job(job_id)
+    if job is None:
+        print("no job %s under JOBS_ROOT=%s" % (job_id, settings.jobs_root), file=sys.stderr)
+        return 1
+    if job.sample_id and job.sample_id != sample:
+        print("job %s is a run of %r, not %r" % (job_id, job.sample_id, sample), file=sys.stderr)
+        return 1
+    meta = record(job_id, sample, store)
+    print("recorded %s: %s (%s), %d events -> %s" % (sample, meta.final_stage, meta.source_execution_mode,
+                                                     meta.event_count, recording_dir(sample)))
+    return 0
 
 
 if __name__ == "__main__":

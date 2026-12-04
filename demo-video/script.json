@@ -1,0 +1,119 @@
+[
+ {
+  "id": "s01_hook",
+  "on_screen": "Card: terminal line, tombstone 'R.I.P. Python 2', then the Lazarus DB title",
+  "text": "Here's the problem. Python 2 has been dead since 2020, but a lot of its code still runs real businesses, full of rules nobody wrote down. The obvious fix is to let AI rewrite it. But a rewrite can look perfect and still quietly change what the software does.",
+  "emphasis": [
+   "Here's the problem",
+   "still runs real businesses",
+   "let AI rewrite it",
+   "quietly change what the software does"
+  ]
+ },
+ {
+  "id": "s02_problem",
+  "on_screen": "Card: the real Gemini port. Compiles and looks right, then the add_product crash and the rounding change appear",
+  "text": "Here's a real example. We gave Gemini this inventory app, and it rewrote it for FastAPI and Postgres in minutes. It compiled. It looked great. Then we checked what it actually does. Adding a product crashes, every single time. And the money-rounding rule changed: twelve forty-six and a half now rounds up, not down.",
+  "emphasis": [
+   "real example",
+   "looked great",
+   "actually does",
+   "every single time",
+   "rounds up, not down"
+  ]
+ },
+ {
+  "id": "s03_solution",
+  "on_screen": "Card: 'Don't trust the rewrite. Prove it.' Old app and new app run side by side on the same inputs",
+  "text": "A cent sounds small. But nothing in the code warns you, and that's the real risk. Lazarus DB doesn't trust the rewrite. It runs the old app and the new one side by side, and shows you exactly where they disagree.",
+  "emphasis": [
+   "nothing in the code warns you",
+   "real risk",
+   "doesn't trust the rewrite",
+   "exactly where they disagree"
+  ]
+ },
+ {
+  "id": "s04_pipeline",
+  "on_screen": "'Example workflow' label, start the run, pipeline streams, zoom on the two SQL injection findings",
+  "text": "Let's walk through how it works, using that same app as the example. First, it reads the old code with no AI at all, and flags two SQL injections, down to the line.",
+  "emphasis": [
+   "using that same app as the example",
+   "no AI at all",
+   "two SQL injections"
+  ]
+ },
+ {
+  "id": "s05_rules",
+  "on_screen": "Software DNA: a business rule and its source evidence, then the Kiro tasks.md",
+  "text": "Then it recovers the business rules, each tied to the code it came from, and writes them up as Kiro specs, so the new app is ready to keep building in Kiro.",
+  "emphasis": [
+   "business rules",
+   "the code it came from",
+   "Kiro specs"
+  ]
+ },
+ {
+  "id": "s06_verify",
+  "on_screen": "Verification: 'What the modern port changed' panel. 158 changed, then the table of real examples",
+  "text": "Now the proof. Both apps run in sandboxes, the original on real Python 2.7, across 847 generated scenarios. No AI judges the result. Gemini's port changed 158 behaviours, and here's a real example of each.",
+  "emphasis": [
+   "the proof",
+   "real Python 2.7",
+   "No AI judges the result",
+   "158"
+  ]
+ },
+ {
+  "id": "s07_cex",
+  "on_screen": "Counterexample: the minimized add_product crash, InvalidRequestError",
+  "text": "Every difference is shrunk to the smallest input that still breaks it, and saved as a test. Here's that crash: the original saves the product, the new app throws.",
+  "emphasis": [
+   "smallest input",
+   "saved as a test",
+   "the new app throws"
+  ]
+ },
+ {
+  "id": "s08_repair",
+  "on_screen": "Repair History: the accepted one-line fix, RETURNING id",
+  "text": "Then Lazarus repairs it. The AI proposes a fix, and it's only accepted if the crash is gone and every saved test still passes against the sealed original. Here, one line: return the new ID. Add product now matches, every time.",
+  "emphasis": [
+   "repairs it",
+   "only accepted",
+   "sealed original",
+   "one line",
+   "now matches"
+  ]
+ },
+ {
+  "id": "s09_review",
+  "on_screen": "The rows still flagged: rounding and product lookups, 'still differs'",
+  "text": "And when a fix isn't safe, it says so. Every rounding patch was rejected, so that change stays flagged for a human to decide. No fake green checkmarks.",
+  "emphasis": [
+   "it says so",
+   "flagged for a human",
+   "No fake green checkmarks"
+  ]
+ },
+ {
+  "id": "s10_kiro",
+  "on_screen": "The real .kiro folder: tasks.md, verification steering, the hook and its live PASS",
+  "text": "We built Lazarus the same way, spec-first in Kiro. Eleven milestones, each gated by a test. Steering keeps the agent honest: no rule without evidence, no claim beyond what was tested. And a hook re-runs the regression suite every time engine code is saved.",
+  "emphasis": [
+   "spec-first in Kiro",
+   "keeps the agent honest",
+   "every time engine code is saved"
+  ]
+ },
+ {
+  "id": "s11_outro",
+  "on_screen": "Resurrection Report downloads, then the closing title",
+  "text": "You get the new app, its Kiro specs, a data migration, and the evidence for every claim. Lazarus DB. Bring it back, and prove it's alive.",
+  "emphasis": [
+   "evidence for every claim",
+   "Bring it back",
+   "prove it's alive"
+  ]
+ }
+]

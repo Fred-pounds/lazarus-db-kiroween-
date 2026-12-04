@@ -161,3 +161,21 @@ def test_skipped_stage_endpoints_return_404_with_reason_not_a_payload(test_clien
 def test_unknown_api_path_is_json_404_even_with_frontend_built(test_client):
     r = test_client.get("/jobs/whatever/not-a-route")
     assert r.status_code == 404 and "<html" not in r.text.lower()
+
+
+def test_counterexamples_keep_int_and_float_apart(test_client):
+    """0 and 0.0 are the same after JSON parsing in a browser; the typed repr must keep them apart."""
+    from lazarus.store.database import get_session
+    from lazarus.store.job_store import JobStore
+
+    step = lambda v: {"return_value": v, "exception_type": None, "exception_message": None, "timed_out": False}
+    engine = {"divergences": [{"target_op": "calculate_discount", "legacy_step": step([0, 0]),
+                               "modern_step": step([0, 0.0]), "legacy_result": {"steps": [step([0, 0])]}}]}
+    with get_session() as s:
+        store = JobStore(s)
+        store.create_job("cex-1", "sample", "inventory-orders", "DETERMINISTIC")
+        store.save_stage_result("cex-1", "ENGINE", "completed", json.dumps(engine))
+    d = test_client.get("/jobs/cex-1/counterexamples").json()[0]
+    assert d["legacy_step"]["return_value_repr"] == "[0, 0]"
+    assert d["modern_step"]["return_value_repr"] == "[0, 0.0]"
+    assert d["legacy_result"]["steps"][0]["return_value_repr"] == "[0, 0]"

@@ -26,7 +26,12 @@ export function Compare() {
     : variants.find((v) => v.id === leftKind)?.files ?? [];
   const rightFiles = variants.find((v) => v.id === rightKind)?.files ?? [];
 
-  const rightPath = sp.get("modern") && rightFiles.includes(sp.get("modern")!) ? sp.get("modern")! : rightFiles[0] ?? "";
+  // Default to a modern file that has a legacy counterpart (pricing.py <-> app/core/pricing.py), preferring code.
+  const leftBases = new Set(leftFiles.map(base));
+  const paired = rightFiles.filter((p) => leftBases.has(base(p)));
+  const defaultRight = paired.find((p) => p.endsWith(".py") && base(p) !== "db.py" && base(p) !== "__init__.py")
+    ?? paired[0] ?? rightFiles[0] ?? "";
+  const rightPath = sp.get("modern") && rightFiles.includes(sp.get("modern")!) ? sp.get("modern")! : defaultRight;
   const leftParam = sp.get("legacy");
   const leftPath = leftParam && leftFiles.includes(leftParam) ? leftParam
     : leftFiles.find((p) => p === rightPath) ?? leftFiles.find((p) => base(p) === base(rightPath)) ?? leftFiles[0] ?? "";
