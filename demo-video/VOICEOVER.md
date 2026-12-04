@@ -18,72 +18,72 @@ The build trims silence at both ends of each take, removes hum and background hi
 - Leave a second of silence before and after each take. Re-record a whole line rather than patching it.
 - **Bold** words are the ones to lean on.
 
-Targets are from the reference voice (total 138 s). You have roughly 30 s of slack overall, so a relaxed, natural pace is fine.
+Targets are from the reference voice (total 168 s). You have roughly 30 s of slack overall, so a relaxed, natural pace is fine.
 
 ## Lines
 
-### 1. `s01_hook` (about 15 s)
+### 1. `s01_hook` (about 18 s)
 
 *On screen: Card: terminal line, tombstone 'R.I.P. Python 2', then the Lazarus DB title*
 
-> **Here's the problem**. Python 2 has been dead since 2020, but a lot of its code **still runs real businesses**, full of rules nobody wrote down. The obvious fix is to **let AI rewrite it**. But a rewrite can look perfect and still **quietly change what the software does**.
+> Python 2 has been **dead since 2020**. But businesses **still depend on it**, and buried inside those old apps are years of rules **nobody bothered to write down**. With AI, rewriting that code seems easy. But **how do we know** the new app still does what the old one did?
 
-### 2. `s02_problem` (about 19 s)
+### 2. `s02_problem` (about 23 s)
 
 *On screen: Card: the real Gemini port. Compiles and looks right, then the add_product crash and the rounding change appear*
 
-> Here's a **real example**. We gave Gemini this inventory app, and it rewrote it for FastAPI and Postgres in minutes. It compiled. It **looked great**. Then we checked what it **actually does**. Adding a product crashes, **every single time**. And the money-rounding rule changed: twelve forty-six and a half now **rounds up, not down**.
+> So we tried it. We gave Gemini an old inventory app and asked it to modernize it with FastAPI and PostgreSQL. Within minutes, it **compiled and looked great**. But when we **actually tested it**, adding a product **crashed every single time**. Even the way it **rounded money** had changed, and **nothing warned us**.
 
-### 3. `s03_solution` (about 12 s)
+### 3. `s03_solution` (about 15 s)
 
 *On screen: Card: 'Don't trust the rewrite. Prove it.' Old app and new app run side by side on the same inputs*
 
-> A cent sounds small. But **nothing in the code warns you**, and that's the **real risk**. Lazarus DB **doesn't trust the rewrite**. It runs the old app and the new one side by side, and shows you **exactly where they disagree**.
+> A **one-cent** difference might not sound like much. But imagine it across **thousands of transactions**. That's why we built **Lazarus DB**. Instead of trusting the rewrite, we run both apps **side by side** and find exactly where they disagree.
 
-### 4. `s04_pipeline` (about 10 s)
+### 4. `s04_pipeline` (about 13 s)
 
 *On screen: 'Example workflow' label, start the run, pipeline streams, zoom on the two SQL injection findings*
 
-> Let's walk through how it works, **using that same app as the example**. First, it reads the old code with **no AI at all**, and flags **two SQL injections**, down to the line.
+> Let me show you how it works, with that same app. First, Lazarus examines the old code **without any AI**, and it's already found **two SQL injections**, showing exactly where they are.
 
-### 5. `s05_rules` (about 8 s)
+### 5. `s05_rules` (about 11 s)
 
 *On screen: Software DNA: a business rule and its source evidence, then the Kiro tasks.md*
 
-> Then it recovers the **business rules**, each tied to **the code it came from**, and writes them up as **Kiro specs**, so the new app is ready to keep building in Kiro.
+> Next, it pulls out the **business rules** hidden in the code, shows **where each one came from**, and turns them into **Kiro specs**, so developers can keep building on the new app.
 
-### 6. `s06_verify` (about 16 s)
+### 6. `s06_verify` (about 19 s)
 
 *On screen: Verification: 'What the modern port changed' panel. 158 changed, then the table of real examples*
 
-> Now **the proof**. Both apps run in sandboxes, the original on **real Python 2.7**, across 847 generated scenarios. **No AI judges the result**. Gemini's port changed **158** behaviours, and here's a real example of each.
+> Now, this is **my favourite part**. Both apps run in isolated sandboxes, the original on **real Python 2.7**. Out of 847 generated scenarios, Gemini's rewrite behaved differently in **158**. And **no AI made that call**. We compare what both apps actually do.
 
-### 7. `s07_cex` (about 9 s)
+### 7. `s07_cex` (about 11 s)
 
 *On screen: Counterexample: the minimized add_product crash, InvalidRequestError*
 
-> Every difference is shrunk to the **smallest input** that still breaks it, and **saved as a test**. Here's that crash: the original saves the product, **the new app throws**.
+> But we don't just tell you something's broken. Lazarus shrinks each problem to the **smallest input** that reproduces it, and **saves it as a test**. Here, the old app saves the product, and the new one **crashes**.
 
-### 8. `s08_repair` (about 14 s)
+### 8. `s08_repair` (about 17 s)
 
 *On screen: Repair History: the accepted one-line fix, RETURNING id*
 
-> Then Lazarus **repairs it**. The AI proposes a fix, and it's **only accepted** if the crash is gone and every saved test still passes against the **sealed original**. Here, **one line**: return the new ID. Add product **now matches**, every time.
+> Can we fix that automatically? The AI proposes a repair, and we **only accept it** if nothing we've already verified breaks. Here, it took **one line**: RETURNING id. Now adding a product matches the original, **every time**.
 
-### 9. `s09_review` (about 9 s)
+### 9. `s09_review` (about 12 s)
 
 *On screen: The rows still flagged: rounding and product lookups, 'still differs'*
 
-> And when a fix isn't safe, **it says so**. Every rounding patch was rejected, so that change stays **flagged for a human** to decide. **No fake green checkmarks**.
+> Of course, not everything can be fixed safely. Every rounding patch was **too risky**, so Lazarus **rejected** them. Instead of pretending it all works, it **flags those differences** for a developer to review.
 
-### 10. `s10_kiro` (about 15 s)
+### 10. `s10_kiro` (about 18 s)
 
 *On screen: The real .kiro folder: tasks.md, verification steering, the hook and its live PASS*
 
-> We built Lazarus the same way, **spec-first in Kiro**. Eleven milestones, each gated by a test. Steering **keeps the agent honest**: no rule without evidence, no claim beyond what was tested. And a hook re-runs the regression suite **every time engine code is saved**.
+> We built Lazarus itself the same way, **in Kiro**. **Eleven milestones**, each backed by tests. **Steering** set rules the AI couldn't break, and an **agent hook**, Differential Guardian, reruns our regression tests whenever engine code changes.
 
-### 11. `s11_outro` (about 9 s)
+### 11. `s11_outro` (about 10 s)
 
 *On screen: Resurrection Report downloads, then the closing title*
 
-> You get the new app, its Kiro specs, a data migration, and the **evidence for every claim**. Lazarus DB. **Bring it back**, and **prove it's alive**.
+> At the end, you get a modern app, its Kiro specs, a data migration script, and **evidence** of what actually works. Bringing old software back to life is **one thing**. **Proving it's alive** is another. This is **Lazarus DB**.

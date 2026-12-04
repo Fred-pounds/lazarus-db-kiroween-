@@ -214,7 +214,7 @@ await scene("s09_review", () => go(`${BASE}/#/jobs/${live}/verification`), async
 await scene("s10_kiro", () => go(`file://${BUILD}/kiro.html?hold=1&d=${dur("s10_kiro").toFixed(2)}&cues=${encodeURIComponent(JSON.stringify(CUES.s10_kiro))}`), startPage);
 
 if (!only.length || only.includes("s11_outro")) {
-  const d = dur("s11_outro"); const first = Math.min(5.2, d * 0.55);
+  const d = dur("s11_outro"); const first = CUES.s11_outro?.OUTRO ?? Math.min(5.2, d * 0.55);
   await scene("s11_outro", () => go(`${BASE}/#/jobs/${live}/report`), async () => {
     await label("Resurrection report", "Everything, with the evidence");
     await sleep(600); await focus([{ text: "Download resurrection ZIP", up: 1 }], { max: 2.0 });

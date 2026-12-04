@@ -1,13 +1,14 @@
 {
   "_note": "Seconds into each scene's clip (narration word time + 0.25 s lead) at which each visual beat lands. Timed to the current voice takes in demo-video/voice; re-time if you re-record a line.",
-  "s01_hook": {"PY2": 2.3, "DEAD": 3.35, "BIZ_OUT": 5.15, "WALL": 5.2, "BIZ": 5.3, "RULES": 8.5, "AI": 11.1, "PERFECT": 14.9, "QUIET": 16.2, "FLIP": 16.9, "DOES": 17.4},
-  "s02_problem": {"GEM": 2.6, "COMPILED": 8.65, "GREAT": 9.95, "CHECKED": 11.0, "ADDING": 13.3, "EVERY": 15.4, "MONEY": 17.5, "TWELVE": 19.6, "TOTAL": 21.3},
-  "s03_solution": {"SMALL": 0.95, "NOTHING": 2.4, "RISK": 4.7, "LAZ": 6.75, "TRUST": 7.9, "SIDE": 9.6, "DIS": 14.2},
-  "s04_pipeline": {"FLAGS": 9.4},
-  "s05_rules": {"SPECS": 5.6},
-  "s06_verify": {"SANDBOX": 0.3, "NUM": 14.4, "TABLE": 16.9},
-  "s07_cex": {"CRASH": 6.5},
-  "s08_repair": {"ONELINE": 11.8},
-  "s09_review": {"REJECTED": 4.0, "FLAGGED": 7.7},
-  "s10_kiro": {"STEER": 7.6, "HOOK": 14.3, "TERM": 15.4}
+  "s01_hook": {"PY2": 0.3, "DEAD": 1.5, "BIZ_OUT": 3.55, "WALL": 3.6, "BIZ": 3.7, "RULES": 6.4, "AI": 11.4, "PERFECT": 13.6, "QUIET": 15.2, "FLIP": 16.3, "DOES": 17.0},
+  "s02_problem": {"GEM": 2.2, "COMPILED": 9.2, "GREAT": 10.0, "CHECKED": 11.2, "ADDING": 13.2, "EVERY": 14.3, "MONEY": 16.0, "TWELVE": 17.4, "TOTAL": 18.6},
+  "s03_solution": {"SMALL": 2.1, "NOTHING": 4.6, "RISK": 5.6, "LAZ": 7.5, "TRUST": 9.1, "SIDE": 11.0, "DIS": 14.0},
+  "s04_pipeline": {"FLAGS": 8.8},
+  "s05_rules": {"SPECS": 6.4},
+  "s06_verify": {"SANDBOX": 0.3, "NUM": 14.6, "TABLE": 18.3},
+  "s07_cex": {"CRASH": 9.5},
+  "s08_repair": {"ONELINE": 9.8},
+  "s09_review": {"REJECTED": 3.9, "FLAGGED": 10.5},
+  "s10_kiro": {"STEER": 7.3, "HOOK": 10.4, "TERM": 11.5},
+  "s11_outro": {"OUTRO": 7.9}
 }

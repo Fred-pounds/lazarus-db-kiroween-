@@ -33,6 +33,7 @@ The Controlled Demonstration (a seeded integer-division defect) shows the full l
 minimized to one call, repaired with a one-character patch (`/` to `//`), and 0 divergences on a held-out seed.
 
 ## How we built it (with Kiro)
+- **Kiro IDE**, using specs, steering and hooks (no custom agents, MCP or powers).
 - **Specs:** `.kiro/specs/requirements.md`, `design.md` and `tasks.md` (11 milestones, each gated by an acceptance test; every task maps to requirement IDs and records where the build deviated from the design and why).
 - **Steering:** five always-included documents (product, structure, tech, security, verification) that fix the rules the agent may never break: evidence for every inferred rule, deterministic verification, a sealed baseline, and no claims beyond the tested scope.
 - **Hooks:** the Differential Guardian runs the unit and differential regression suite on every save under `engine/`, and tells the agent to fix the implementation rather than edit baselines or tests.
@@ -49,6 +50,8 @@ Stack: FastAPI, Pydantic v2, SQLAlchemy 2, Hypothesis, Docker, PostgreSQL 15, Re
 More legacy stacks (PHP 5, classic ASP), route-level differential verification of the HTTP layer, and an approval workflow for intentional behaviour changes.
 
 ## Try it
-Video: <YOUTUBE_URL> · Code: https://github.com/Fred-pounds/lazarus-db-kiroween- (MIT)
+App: https://lazarus-db.onrender.com · Video: https://youtu.be/cdqURU1mCIo · Code: https://github.com/Fred-pounds/lazarus-db-kiroween- (MIT)
+
+Social Blitz post (#KiroweenHackathon26): https://www.linkedin.com/posts/fredrick-andoh_kiroweenhackathon26-kiro-specdrivendevelopment-share-7534656637312245760-G6dE/
 
 `docker compose up --build`, then open http://localhost:8000: the safe public demo replays the recorded LIVE run and the seeded-defect run. `make up-local` runs everything for real.

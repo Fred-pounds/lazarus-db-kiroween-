@@ -1,52 +1,138 @@
 # Lazarus DB
 
-**Lazarus DB** is an autonomous software resurrection engine. It recovers undocumented business knowledge from obsolete Python 2 + SQLite applications and transforms them into modern, secure, maintainable FastAPI + PostgreSQL applications — with independently measured behavioral preservation.
+**Raise dead software. Prove it came back the same.**
 
-## What it does
+Kiroween 2026 · Category: **Resurrection** · License: [MIT](LICENSE)
 
-1. **Static Autopsy** — scans legacy source for language versions, dependencies, database schema, entry points, and security vulnerabilities.
-2. **DNA Extraction** — recovers business rules, state transitions, and invariants grounded in source evidence.
-3. **Spec Reconstruction** — produces `requirements.md`, `design.md`, `tasks.md`, and a traceability map compatible with Kiro's spec-driven workflow.
-4. **Synthesis** — generates typed FastAPI endpoints, Pydantic schemas, SQLAlchemy models, Alembic migrations, and a Docker Compose deployment.
-5. **Verification** — runs differential and property-based tests comparing legacy and modern implementations across hundreds of generated inputs.
-6. **Repair** — autonomously patches unexpected behavioral divergences and re-runs the regression suite.
+- **Demo video (YouTube):** https://youtu.be/cdqURU1mCIo
+- **Functional application:** https://lazarus-db.onrender.com (public replay demo; the free instance may take about a minute to wake up)
+- **Code:** https://github.com/Fred-pounds/lazarus-db-kiroween-
 
-## Quickstart
+## The problem
 
-### Prerequisites
+Python 2 has been dead since 2020, but a lot of its code still runs real businesses, full of rules nobody wrote
+down. The obvious fix is to let an AI rewrite it, and a rewrite can look perfect while quietly changing what the
+software does. We gave Gemini (gemini-3.5-flash-lite) a small Python 2 + SQLite inventory app. It produced a
+FastAPI + PostgreSQL port in minutes that compiled and looked right. Then we checked what it actually does:
 
-- Docker and Docker Compose v2
-- An API key for Gemini or OpenAI
+- **Adding a product crashed on every call** (52 of 52 cases): the original saves the product and returns its id,
+  the port raises `InvalidRequestError`.
+- **The money-rounding rule changed:** `round_currency(12.465)` returns 12.46 in the original and 12.47 in the port.
+- No error, no warning: **158 of 847 behaviours had changed.**
 
-### Run with Docker Compose
+## What Lazarus DB does
+
+Lazarus DB doesn't trust the rewrite. It runs the original app and the new one side by side on the same inputs,
+shows exactly where they disagree, repairs what it safely can, and flags the rest for a human. A legacy
+Python 2 + SQLite application goes through six stages:
+
+1. **Static autopsy** (no AI, nothing executed): languages, dependencies, schema, entry points and vulnerabilities
+   such as SQL injection and weak hashing, each with file and line.
+2. **Software DNA:** business rules, state transitions and invariants recovered from the source, each citing the
+   exact lines it came from.
+3. **Spec reconstruction:** Kiro-compatible `requirements.md` (EARS), `design.md`, `tasks.md` and a traceability map,
+   so the resurrected app can keep being developed in Kiro.
+4. **Synthesis:** a FastAPI + PostgreSQL application with parameterized SQL, Pydantic schemas, an Alembic migration,
+   Docker Compose and a SQLite-to-PostgreSQL data-migration script.
+5. **Independent differential verification:** the original runs on pinned CPython 2.7 and the new code on
+   CPython 3.11 + PostgreSQL, in locked-down containers, across hundreds of boundary, property-based and stateful
+   cases. Results, exceptions and database state are compared deterministically. **No AI judges the result**; the
+   original is the source of truth.
+6. **Counterexample-driven repair:** each divergence is shrunk to the smallest input that still breaks it and saved
+   as a regression test. An AI-proposed patch is accepted only if it is small and every saved test still passes
+   against the sealed original.
+
+The web UI streams every stage live, and the **"What the modern port changed"** panel sums up a run: which
+operations changed, a real example call with the original and ported result, and whether each one was repaired or
+still differs. The resurrection report and a ZIP export (new app, specs, migration, evidence) close the run.
+
+**Result of the real run shown in the video:** 158 of 847 behaviours changed at first. A one-line fix
+(`RETURNING id`) made `add_product` match every time and a second accepted fix repaired `get_order`, so 53 behaviours
+were repaired and re-verified. Every rounding patch was rejected for changing too much, so `round_currency` and
+`get_product` (105 cases) stay flagged for a human. Final: 743 of 849 agree, and the report says exactly where the
+rest differ. A Controlled Demonstration with a seeded integer-division defect shows the loop fully closing: 252
+divergent cases minimized to one call, fixed with a one-character patch (`/` to `//`), 0 divergences on a held-out
+seed.
+
+## Try it
+
+### Public demo (no API key, nothing executed)
 
 ```bash
-# Clone the repo
-git clone <repo-url>
-cd lazarus-db
+git clone https://github.com/Fred-pounds/lazarus-db-kiroween-.git
+cd lazarus-db-kiroween-
+docker compose up --build        # LAZARUS_DEMO_MODE=restricted is the default
+```
 
-# Configure your AI provider (edit or export)
-export LAZARUS_AI_PROVIDER=gemini        # or "openai"
-export LAZARUS_AI_MODEL=gemini-3.5-flash-lite   # the default; any JSON-mode model works
+Open http://localhost:8000, pick **Inventory & Orders** and start it. The demo replays two recorded runs: the real
+LIVE run with gemini-3.5-flash-lite (every stage, including the AI-written application and its verification), and
+the Controlled Demonstration - Seeded Defect. Requires Docker and Docker Compose v2.
+
+### Live mode (real AI, real sandboxed verification)
+
+```bash
+export LAZARUS_AI_PROVIDER=gemini                  # or "openai"
+export LAZARUS_AI_MODEL=gemini-3.5-flash-lite       # any JSON-mode model works
 export LAZARUS_AI_API_KEY=your-key-here
-
-# Start everything
-docker compose up --build
-
-# The API is now available at http://localhost:8000
-# Health check: curl http://localhost:8000/health
+make engine-images && make up-local
 ```
 
-### Run the public demo (no AI key, no Docker socket)
+`make up-local` mounts the Docker socket so verification containers can run. That is equivalent to root on the host,
+so use it only on your own machine.
 
-```bash
-docker compose up --build      # LAZARUS_DEMO_MODE=restricted is the default
-```
+## How we used Kiro
 
-The restricted demo replays two recorded runs: a real LIVE run of `inventory-orders` with
-gemini-3.5-flash-lite (every stage, including the AI-written application and its verification),
-and the Controlled Demonstration - Seeded Defect (detect, minimize, repair). Nothing is executed.
-Live mode (`make up-local`) runs everything for real.
+Lazarus DB was built spec-first in the **Kiro IDE**, and everything Kiro used is in [`.kiro/`](.kiro). We
+deliberately kept to three Kiro features and used them deeply: specs to plan and implement, steering to hold the
+non-negotiable rules, and an agent hook to enforce them on every save. We did not use custom agents, MCP servers or
+Kiro powers; the verification engine's own sandbox and test suite gave the agent the feedback it needed.
+
+### Spec-driven development
+
+- [`requirements.md`](.kiro/specs/requirements.md): EARS requirements with stable `LDB-*` IDs.
+- [`design.md`](.kiro/specs/design.md): data contracts, the six-stage pipeline, the sandbox, the UI, and eight
+  correctness properties (archive safety, business-rule ID stability, baseline integrity, repair non-regression,
+  classification determinism, traceability, no secret exposure, honest agreement reporting).
+- [`tasks.md`](.kiro/specs/tasks.md): 11 milestones, each gated by an acceptance test. Every task maps to
+  requirement IDs and records where the build deviated from the design and why, so the spec stayed true to the code.
+
+The spec mattered most where correctness is subtle. "Same behaviour" had to be pinned down precisely (int vs float,
+exception classes, database state after every step) before any code was written; vibe coding would have produced a
+comparer that looked right and quietly disagreed with itself. Implementing milestone by milestone, each with its own
+acceptance test, also kept a large system (pipeline, sandbox, verifier, repair loop, UI) shippable at every step.
+
+### Steering docs
+
+Five always-included documents hold the rules the agent may never break:
+[`product.md`](.kiro/steering/product.md), [`structure.md`](.kiro/steering/structure.md),
+[`tech.md`](.kiro/steering/tech.md), [`security.md`](.kiro/steering/security.md) and
+[`verification.md`](.kiro/steering/verification.md). The strategy that made the biggest difference was writing
+down what must never happen: every inferred business rule cites source evidence, no LLM judges equivalence, the
+legacy baseline is sealed and never edited, and claims stay within the tested scope. Those rules are also why the
+product reports 105 unrepaired cases honestly instead of showing a green checkmark.
+
+### Agent hooks
+
+The **Differential Guardian** ([`differential-guardian.json`](.kiro/hooks/differential-guardian.json),
+[`differential-guardian.sh`](.kiro/hooks/differential-guardian.sh)) runs the fast unit and differential regression
+suite every time the agent saves a Python file under `engine/`, and tells it to fix the implementation rather than
+edit the legacy baseline, expected outputs, regression cases or existing tests. It turned "did that change break
+verification?" from a manual step into an automatic check on every edit (376 tests pass at the time of the video).
+
+### Property-based testing
+
+The design's correctness properties became Hypothesis tests (for example, archive validation: no path traversal,
+stable results). The verifier itself is property-based: it generates boundary and random inputs with Hypothesis
+strategies and runs a stateful `RuleBasedStateMachine` over order workflows, so the two apps are compared on inputs
+nobody wrote by hand. Boundary values such as half-cent amounts (`12.465`) are where the AI port's rounding change
+shows up.
+
+### Specs as output
+
+Lazarus closes the loop: Stage 3 writes Kiro-compatible specs for the resurrected application and exports them under
+its own `.kiro/specs/`, so the next team can continue in Kiro.
+
+## Technical reference
 
 ### Development (without Docker)
 
@@ -69,7 +155,7 @@ uvicorn lazarus.main:app --reload --port 8000
 make test-m1
 ```
 
-## Verification engine (Stages 5 and 6)
+### Verification engine (Stages 5 and 6)
 
 The engine runs the original legacy code on pinned CPython 2.7 and the modern
 implementation on pinned CPython 3.11, each in a throw-away container with no
@@ -108,7 +194,7 @@ Snap-packaged Docker cannot run containers with `no-new-privileges`. The
 runner refuses to start on such hosts unless `LAZARUS_SANDBOX_ALLOW_NO_NNP=1`
 is set, and then records the missing control in every verification report.
 
-## Configuration
+### Configuration
 
 Copy `.env.example` to `.env` (gitignored) and fill in what you need. Real environment variables win.
 
@@ -123,7 +209,7 @@ The default `docker compose up` is the safe public deployment: no Docker socket,
 `docker-compose.exec.yml` (`make up-local`) is the opt-in local mode with live verification. It mounts the
 Docker socket, which is equivalent to root on the host, so never use it on a public server.
 
-## Quality gates
+### Quality gates
 
 | Command | What it checks |
 |---|---|
@@ -139,13 +225,13 @@ breakout, API keys and host paths in every endpoint, and interpolated SQL in gen
 Logs are one JSON object per line with job, stage, event type and duration, with keys, host paths and long
 user content removed.
 
-## Data migration
+### Data migration
 
 Generated applications include `scripts/migrate_sqlite_to_postgres.py`. It refuses a non-empty target,
 checks every value against the PostgreSQL column type (SQLite is loosely typed), runs in one transaction,
 and advances identity sequences. `--dry-run` validates everything and rolls back.
 
-## Bundled samples
+### Bundled samples
 
 | ID | Name | Description |
 |----|------|-------------|
@@ -154,7 +240,7 @@ and advances identity sequences. `--dry-run` validates everything and rolls back
 | `legacy-auth` | Legacy Authentication | Insecure MD5 password hashing and session management |
 | `order-reporting` | Order Reporting | Legacy SQL reporting with Python 2 integer division issues |
 
-## Project structure
+### Project structure
 
 ```
 lazarus-db/
@@ -174,7 +260,7 @@ lazarus-db/
 └── docker-compose.yml
 ```
 
-## Makefile targets
+### Makefile targets
 
 ```bash
 make dev          # Start backend in reload mode
@@ -190,30 +276,3 @@ Record a finished job (for example a LIVE run) as a sample's replay:
 ```bash
 cd backend && JOBS_ROOT=<jobs root> .venv/bin/python -m lazarus.pipeline.replay record --job-id <id> --sample inventory-orders
 ```
-
-## Demo video
-
-`demo-video/` rebuilds the submission video from the running app: `demo-video/build.sh [voice_dir]` records each
-scene in headless Chrome, timed to the narration in `demo-video/script.json`, and burns in captions. The recording
-sheet is [`demo-video/VOICEOVER.md`](demo-video/VOICEOVER.md). Lines you have not recorded use text-to-speech
-(`pip install edge-tts`). The video comes out at most 2:58.
-
-## Built with Kiro (Kiroween — Resurrection)
-
-Lazarus DB was built spec-first in Kiro. Everything Kiro used is in [`.kiro/`](.kiro):
-
-- **Specs** — [`requirements.md`](.kiro/specs/requirements.md) (EARS requirements, `LDB-*` IDs),
-  [`design.md`](.kiro/specs/design.md) (contracts, pipeline, sandbox, UI) and
-  [`tasks.md`](.kiro/specs/tasks.md) (11 milestones, each with an acceptance test; every task maps to
-  requirement IDs and records where the build deviated from the design and why).
-- **Steering** — [`product.md`](.kiro/steering/product.md), [`structure.md`](.kiro/steering/structure.md),
-  [`tech.md`](.kiro/steering/tech.md), [`security.md`](.kiro/steering/security.md) and
-  [`verification.md`](.kiro/steering/verification.md) are always included. They hold the rules the agent
-  must never break: every inferred business rule cites source evidence, verification is deterministic
-  (no LLM judges equivalence), the legacy baseline is sealed, and claims stay within the tested scope.
-- **Hooks** — the **Differential Guardian** ([`differential-guardian.json`](.kiro/hooks/differential-guardian.json))
-  runs the fast unit and differential regression suite every time a file under `engine/` is saved, and
-  tells the agent to fix the implementation rather than edit baselines, expected outputs or tests.
-- **Specs as output** — Lazarus closes the loop: Stage 3 writes Kiro-compatible `requirements.md`,
-  `design.md` and `tasks.md` for the resurrected application, exported under its own `.kiro/specs/`, so the
-  next team can keep developing it in Kiro.
